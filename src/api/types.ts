@@ -5,7 +5,7 @@
  * `GET /v1/openapi.json`.
  */
 
-export type ModelKind = "image" | "video" | "lipsync" | "captions";
+export type ModelKind = "image" | "video" | "lipsync" | "captions" | "3d" | "tts" | "music";
 
 /** Lower-case lifecycle state (`sume_status` on the status endpoint). */
 export type JobState = "queued" | "processing" | "completed" | "failed" | "canceled";
@@ -259,4 +259,55 @@ export interface WorkspaceList {
   data: Workspace[];
   selected_workspace_id: string;
   switchable: boolean;
+}
+
+export interface Voice {
+  id: string;
+  family: string;
+  name: string;
+  description: string | null;
+  language: string | null;
+  gender: string | null;
+  accent: string | null;
+  country: string | null;
+  preview_url: string | null;
+  tags: string[];
+}
+
+export interface VoiceList {
+  family: string;
+  source: string;
+  voices: Voice[];
+}
+
+export interface TtsRouterModel {
+  id: string;
+  name: string;
+  voice_family?: string;
+  modality: string;
+  routing: string;
+  capabilities?: Record<string, unknown>;
+  pricing: {
+    basis: string;
+    credits_per_1000_characters?: number;
+    credits_per_second?: number;
+  };
+  constraints?: string[];
+}
+
+export interface MusicRouterModel {
+  id: string;
+  name: string;
+  modality: string;
+  routing: string;
+  resolves_to?: string;
+  capabilities?: Record<string, unknown>;
+  pricing: {
+    basis: string;
+    credits_per_audio?: number;
+    usd_per_audio?: string;
+    credits_per_minute?: number;
+    usd_per_minute?: string;
+  };
+  constraints?: string[];
 }

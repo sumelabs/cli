@@ -54,7 +54,7 @@ export function balanceSummary(balance: Balance) {
 
 const get: CommandSpec = {
   name: "get",
-  aliases: ["show"],
+  aliases: ["show", "status"],
   summary: "Show the workspace and the key or sign-in this computer uses",
   description:
     "Reads GET /v1/me and the workspace it bills: the workspace's name and id, and the key's name, prefix and " +
@@ -99,13 +99,16 @@ async function accountGet(ctx: Context): Promise<number> {
 
 export const account: CommandSpec = {
   name: "account",
+  aliases: ["acc"],
   group: "Account",
   summary: "Show the workspace and key this computer uses",
   commands: [get],
+  run: async (_parsed, ctx) => accountGet(ctx),
 };
 
 export const me: CommandSpec = {
   name: "me",
+  aliases: ["whoami"],
   group: "Account",
   hidden: true,
   summary: "Show the workspace and key this computer uses (sume account get)",
@@ -167,41 +170,45 @@ const usageList: CommandSpec = {
     { name: "job", type: "string", placeholder: "<job>", description: "Only this job's rows" },
   ],
   examples: ["sume usage list", "sume usage list --limit 5 --json | jq '.usage[] | {job_id, credits}'"],
-  run: async (parsed, ctx) => {
-    const { ui } = ctx;
-    const client = ctx.client();
-    client.requireKey();
-    const limit = (parsed.flags.limit as number | undefined) ?? 20;
-    ui.spin("Reading usage");
-    const job = parsed.flags.job as string | undefined;
-    const page = await client.listUsage(limit, ctx.signal, job ? { job_id: job } : {});
-    ui.stopSpinner();
-    if (ctx.json) {
-      ui.json(page);
-      return ExitCode.Ok;
-    }
-    if (page.usage.length === 0) {
-      ui.info("No usage yet.");
-      return ExitCode.Ok;
-    }
-    ui.table(
-      ["WHEN", "JOB", "OPERATION", "STATUS", "CREDITS", "USD"],
-      page.usage.map((row: UsageRow) => [
-        formatAge(row.created_at),
-        row.job_id ?? "—",
-        row.operation_type,
-        row.status,
-        String(row.credits),
-        row.usd ? formatUsd(row.usd) : "—",
-      ]),
-    );
-    return ExitCode.Ok;
-  },
+  run: usageListRun,
 };
+
+async function usageListRun(parsed: Parameters<NonNullable<CommandSpec["run"]>>[0], ctx: Context): Promise<number> {
+  const { ui } = ctx;
+  const client = ctx.client();
+  client.requireKey();
+  const limit = (parsed.flags.limit as number | undefined) ?? 20;
+  ui.spin("Reading usage");
+  const job = parsed.flags.job as string | undefined;
+  const page = await client.listUsage(limit, ctx.signal, job ? { job_id: job } : {});
+  ui.stopSpinner();
+  if (ctx.json) {
+    ui.json(page);
+    return ExitCode.Ok;
+  }
+  if (page.usage.length === 0) {
+    ui.info("No usage yet.");
+    return ExitCode.Ok;
+  }
+  ui.table(
+    ["WHEN", "JOB", "OPERATION", "STATUS", "CREDITS", "USD"],
+    page.usage.map((row: UsageRow) => [
+      formatAge(row.created_at),
+      row.job_id ?? "—",
+      row.operation_type,
+      row.status,
+      String(row.credits),
+      row.usd ? formatUsd(row.usd) : "—",
+    ]),
+  );
+  return ExitCode.Ok;
+}
 
 export const usage: CommandSpec = {
   name: "usage",
   group: "Account",
   summary: "List what recent jobs cost",
+  flags: usageList.flags ?? [],
   commands: [usageList],
+  run: usageListRun,
 };

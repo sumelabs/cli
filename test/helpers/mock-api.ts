@@ -90,6 +90,157 @@ const MODELS = [
   },
 ];
 
+const EXTRA_MODELS = [
+  {
+    id: "tripo-3d-3.1",
+    slug: "tripo/tripo-3d-3.1",
+    name: "Tripo 3D 3.1",
+    kind: "3d",
+    company: { slug: "tripo", name: "Tripo" },
+    modes: ["text-to-3d", "image-to-3d", "multiview-to-3d"],
+    pricing: { currency: "USD", unit: "model", from_usd: "0.2000", from_usd_micros: 200000, qualifier: "from" },
+    capabilities: {
+      text_to_3d: true,
+      image_to_3d: true,
+      multiview_to_3d: true,
+      model_tool: false,
+      parameters: [{ name: "texture_quality", type: "string", options: ["standard", "detailed"], default: "standard" }],
+    },
+    constraints: [],
+  },
+  {
+    id: "tripo-3d-animate",
+    slug: "tripo/tripo-3d-animate",
+    name: "Tripo 3D Animate",
+    kind: "3d",
+    company: { slug: "tripo", name: "Tripo" },
+    modes: ["3d-tool"],
+    pricing: { currency: "USD", unit: "model", from_usd: "0.1000", from_usd_micros: 100000, qualifier: "from" },
+    capabilities: { text_to_3d: false, image_to_3d: false, multiview_to_3d: false, model_tool: true },
+    constraints: [],
+  },
+  {
+    id: "sume-remix-object-swap",
+    slug: "sume/sume-remix-object-swap",
+    name: "Sume Remix Object Swap",
+    kind: "video",
+    company: { slug: "sume", name: "Sume" },
+    modes: ["object-swap"],
+    pricing: { currency: "USD", unit: "second", from_usd: "0.1200", from_usd_micros: 120000, qualifier: "from" },
+    capabilities: {
+      video_to_video: true,
+      reference_images: true,
+      resolutions: ["480p", "720p", "1080p"],
+      duration_seconds: { min: 4, max: 15 },
+      routes: ["POST /v1/sume/remix/object-swap/v1.0"],
+    },
+    constraints: [],
+  },
+  {
+    id: "sume-remix-restyle",
+    slug: "sume/sume-remix-restyle",
+    name: "Sume Remix Restyle",
+    kind: "video",
+    company: { slug: "sume", name: "Sume" },
+    modes: ["restyle"],
+    pricing: { currency: "USD", unit: "second", from_usd: "0.1200", from_usd_micros: 120000, qualifier: "from" },
+    capabilities: {
+      video_to_video: true,
+      resolutions: ["480p", "720p", "1080p"],
+      duration_seconds: { min: 4, max: 15 },
+      routes: ["POST /v1/sume/remix/restyle/v1.0"],
+    },
+    constraints: [],
+  },
+  {
+    id: "sume-director-studio-1",
+    slug: "sume/sume-director-studio-1",
+    name: "Sume Director Studio 1.0",
+    kind: "video",
+    company: { slug: "sume", name: "Sume" },
+    modes: ["text_to_video", "reference_to_video"],
+    pricing: { currency: "USD", unit: "second", from_usd: "0.2300", from_usd_micros: 230000, qualifier: "from" },
+    capabilities: {
+      text_to_video: true,
+      reference_images: true,
+      resolutions: ["480p", "720p", "1080p"],
+      duration_seconds: { min: 4, max: 30 },
+      routes: ["POST /v1/sume/director-studio/1.0"],
+    },
+    constraints: [],
+  },
+];
+
+const TTS_MODELS = [
+  {
+    id: "sonic-3",
+    name: "Sonic 3",
+    voice_family: "sonic",
+    modality: "audio",
+    routing: "pass_through",
+    capabilities: { output_formats: ["mp3", "wav"] },
+    pricing: { basis: "per_character", credits_per_1000_characters: 2.5 },
+    constraints: [],
+  },
+  {
+    id: "qwen3-tts-voice-clone",
+    name: "Qwen3 TTS Voice Clone",
+    modality: "audio",
+    routing: "pass_through",
+    capabilities: { voice_clone: true, max_characters: 600 },
+    pricing: { basis: "per_character", credits_per_1000_characters: 4 },
+    constraints: [],
+  },
+  {
+    id: "seed-audio-1.5",
+    name: "Seed Audio 1.5",
+    modality: "audio",
+    routing: "pass_through",
+    capabilities: { scene_audio: true },
+    pricing: { basis: "per_second", credits_per_second: 1 },
+    constraints: [],
+  },
+];
+
+const MUSIC_MODELS = [
+  {
+    id: "lyria-3.5",
+    name: "Lyria 3.5",
+    modality: "audio",
+    routing: "pass_through",
+    capabilities: { instrumental: true, lyrics: true },
+    pricing: { basis: "per_audio", credits_per_audio: 5, usd_per_audio: "0.0800" },
+    constraints: [],
+  },
+];
+
+const VOICES = [
+  {
+    id: "voice_sonic_warm",
+    family: "sonic",
+    name: "Warm Narrator",
+    description: "Warm English narrator",
+    language: "en",
+    gender: "female",
+    accent: "American",
+    country: "US",
+    preview_url: null,
+    tags: ["warm", "narration"],
+  },
+  {
+    id: "voice_sonic_ko",
+    family: "sonic",
+    name: "Minji",
+    description: "Natural Korean speaker",
+    language: "ko",
+    gender: "female",
+    accent: "Seoul",
+    country: "KR",
+    preview_url: null,
+    tags: ["korean", "conversational"],
+  },
+];
+
 /**
  * A failure the mock serves instead of its normal answer, for the next
  * `times` requests whose method and path match.
@@ -123,6 +274,8 @@ export class MockApi {
   refuseAtSubmit = false;
   readsUntilDone = 2;
   balanceUsd = 10;
+  /** When true, serves extended 3D, Remix, Director, TTS, Music & Voice routes. */
+  extendedCatalog = false;
   workspace = { id: "user_test", name: "Personal", kind: "personal" as "personal" | "team" };
   readonly teams = [
     { id: "user_test", name: "Personal", kind: "personal" as const },
@@ -403,14 +556,15 @@ export class MockApi {
         { "x-sume-api-surface": "public" },
       );
     }
+    const catalogModels = this.extendedCatalog ? [...MODELS, ...EXTRA_MODELS] : MODELS;
     if (req.method === "GET" && path === "/v1/open/catalog")
-      return send(200, { data: { currency: "USD", models: MODELS } });
+      return send(200, { data: { currency: "USD", models: catalogModels } });
     if (req.method === "GET" && path.startsWith("/v1/open/catalog/")) {
-      const model = MODELS.find((m) => m.id === decodeURIComponent(path.split("/").pop() ?? ""));
+      const model = catalogModels.find((m) => m.id === decodeURIComponent(path.split("/").pop() ?? ""));
       return model ? send(200, { data: model }) : error(404, "model_not_found", "No such model.");
     }
     if (req.method === "POST" && path === "/v1/open/estimate") {
-      const model = MODELS.find((m) => m.id === body?.model);
+      const model = catalogModels.find((m) => m.id === body?.model);
       if (!model) return error(404, "model_not_found");
       if (model.kind === "lipsync") {
         for (const field of ["video_url", "audio_url"]) {
@@ -427,7 +581,7 @@ export class MockApi {
       }
       // Like the real estimate, a duration past the model's limit is priced at the limit.
       const duration = Math.min(Number(body.input?.duration ?? 0), 15);
-      const usd = model.kind === "image" ? 0.0077 : 0.0879 * Math.max(duration, 1);
+      const usd = model.kind === "image" ? 0.0077 : model.kind === "3d" ? 0.2 : 0.0879 * Math.max(duration, 1);
       return send(200, {
         data: {
           model: model.id,
@@ -441,6 +595,70 @@ export class MockApi {
     }
 
     if (!authed()) return error(401, "unauthorized", "Missing or invalid API key.");
+
+    if (this.extendedCatalog && req.method === "GET" && path === "/v1/tts-router/models") {
+      return send(200, { data: { models: TTS_MODELS } });
+    }
+    if (this.extendedCatalog && req.method === "GET" && path.startsWith("/v1/tts-router/models/")) {
+      const found = TTS_MODELS.find((m) => m.id === decodeURIComponent(path.split("/").pop() ?? ""));
+      return found ? send(200, { data: { model: found } }) : error(404, "model_not_found");
+    }
+    if (this.extendedCatalog && req.method === "GET" && path === "/v1/tts-router/voices") {
+      const family = url.searchParams.get("family") ?? "sonic";
+      return send(200, {
+        data: {
+          family,
+          source: "live",
+          voices: VOICES.map((v) => ({ ...v, family })),
+        },
+      });
+    }
+    if (this.extendedCatalog && req.method === "GET" && path === "/v1/music-router/models") {
+      return send(200, { data: { models: MUSIC_MODELS } });
+    }
+    if (this.extendedCatalog && req.method === "GET" && path.startsWith("/v1/music-router/models/")) {
+      const found = MUSIC_MODELS.find((m) => m.id === decodeURIComponent(path.split("/").pop() ?? ""));
+      return found ? send(200, { data: { model: found } }) : error(404, "model_not_found");
+    }
+    if (this.extendedCatalog && req.method === "POST" && /^\/v1\/(tts|music)-router\/generate$/u.test(path)) {
+      if (url.searchParams.get("dry_run") === "true") {
+        const isMusic = path.includes("music");
+        return send(200, {
+          data: {
+            dry_run: true,
+            model: body?.model ?? "sonic-3",
+            routed_model: body?.model ?? "sonic-3",
+            usage: isMusic ? { usd: "0.0800", usd_micros: 80000 } : { usd: "0.0160", usd_micros: 16000 },
+          },
+        });
+      }
+      const key = (req.headers["idempotency-key"] as string | undefined) ?? null;
+      const job = this.#createJob(path.includes("music") ? "music_generation" : "tts_generation", body, key);
+      return send(202, {
+        data: { ...this.#actions(job), request_id: job.id, job: this.#jobView(job), idempotency_hit: false },
+      });
+    }
+    if (
+      this.extendedCatalog &&
+      req.method === "POST" &&
+      (path === "/v1/3d" || path.startsWith("/v1/sume/remix") || path.startsWith("/v1/sume/director"))
+    ) {
+      if ((path.startsWith("/v1/sume/remix") || path.startsWith("/v1/sume/director")) && "model" in (body ?? {})) {
+        return error(400, "invalid_request", "must NOT have additional properties: model");
+      }
+      if (path.includes("/remix/object-swap/") && !Array.isArray(body?.image_urls)) {
+        return error(400, "invalid_request", "object-swap takes 1-8 images in image_urls");
+      }
+      const key = (req.headers["idempotency-key"] as string | undefined) ?? null;
+      const job = this.#createJob(
+        path === "/v1/3d" ? "3d_generation" : "video_generation",
+        { model: body?.model ?? path, ...body },
+        key,
+      );
+      return send(202, {
+        data: { ...this.#actions(job), request_id: job.id, job: this.#jobView(job), idempotency_hit: false },
+      });
+    }
 
     if (req.method === "POST" && /^\/v1\/(image|video)-router\/generate$/u.test(path)) {
       if (this.failNextSubmits.count > 0) {

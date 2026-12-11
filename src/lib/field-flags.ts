@@ -1,7 +1,7 @@
 import type { Router } from "../api/client.ts";
 import { closest, type FlagSpec } from "./args.ts";
 import { UsageError } from "./errors.ts";
-import { isCliOwned, routerSchema } from "./schema.ts";
+import { ALL_ROUTERS, isCliOwned, routerSchema } from "./schema.ts";
 
 export interface FieldFlagCommand {
   /** The command's path, like "run", for messages. */
@@ -60,9 +60,7 @@ export function expandFieldFlags(
     break;
   }
   const router = model ? routerFor(model) : undefined;
-  const fields = new Map(
-    (router ? [router] : (["image", "video"] as const)).flatMap((r) => Object.entries(routerSchema(r).fields)),
-  );
+  const fields = new Map((router ? [router] : ALL_ROUTERS).flatMap((r) => Object.entries(routerSchema(r).fields)));
 
   const out = argv.slice(0, start + 1);
   for (let i = start + 1; i < argv.length; i++) {
@@ -93,10 +91,12 @@ export function expandFieldFlags(
     if (top === "model") {
       throw new UsageError(`--${name}: the model is the first argument, not a flag.`, `sume ${command.name} <model> …`);
     }
-    const elsewhere = router && !field ? (router === "image" ? "video" : "image") : undefined;
-    if (elsewhere && routerSchema(elsewhere).fields[top] && !isCliOwned(top)) {
+    const elsewhere =
+      router && !field ? ALL_ROUTERS.find((r) => r !== router && Boolean(routerSchema(r).fields[top])) : undefined;
+    if (elsewhere && !isCliOwned(top)) {
+      const routerLabel = router === "image" ? "an image" : router === "3d" ? "a 3D" : `a ${router}`;
       throw new UsageError(
-        `--${name} is a field of ${elsewhere} models; ${model} is ${router === "image" ? "an image" : "a video"} model, so its endpoint does not take it.`,
+        `--${name} is a field of ${elsewhere} models; ${model} is ${routerLabel} model, so its endpoint does not take it.`,
         `See what ${model} takes: sume schema ${model}`,
       );
     }

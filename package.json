@@ -1,7 +1,7 @@
 {
   "name": "sume",
-  "version": "0.5.0",
-  "description": "Generate images and video from your terminal with the Sume API.",
+  "version": "0.6.0",
+  "description": "Generate images, video, audio and 3D from your terminal with the Sume API.",
   "keywords": [
     "sume",
     "sume.com",

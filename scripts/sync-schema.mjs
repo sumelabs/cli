@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Vendor the two router request schemas from the OpenAPI document the API
+// Vendor the router request schemas from the OpenAPI document the API
 // serves into src/generated/router-schemas.ts, so `sume schema`, typed
 // `--set` values and unknown-field warnings work offline.
 //
@@ -7,18 +7,34 @@
 //   node scripts/sync-schema.mjs --check    # exit 1 if the API has moved on
 //
 // SUME_API_BASE_URL picks the API (default https://api.sume.com, the CLI's default host).
+// SUME_OPENAPI_FILE reads a local OpenAPI JSON file instead of fetching over HTTP.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const BASE = (process.env.SUME_API_BASE_URL || "https://api.sume.com").replace(/\/+$/u, "").replace(/\/v1$/u, "");
+const LOCAL_SPEC = process.env.SUME_OPENAPI_FILE;
 const OUT = new URL("../src/generated/router-schemas.ts", import.meta.url);
-const ROUTERS = { image: "/v1/image-router/generate", video: "/v1/video-router/generate" };
+const ROUTERS = {
+  image: "/v1/image-router/generate",
+  video: "/v1/video-router/generate",
+  "3d": "/v1/3d",
+  tts: "/v1/tts-router/generate",
+  music: "/v1/music-router/generate",
+  remix: "/v1/sume/remix/motion-transfer/v1.0",
+  "remix-restyle": "/v1/sume/remix/restyle/v1.0",
+  director: "/v1/sume/director-studio/1.0",
+};
 
-const res = await fetch(`${BASE}/v1/openapi.json`, { headers: { "user-agent": "sume-cli schema sync" } });
-if (!res.ok) {
-  console.error(`GET ${BASE}/v1/openapi.json answered ${res.status}`);
-  process.exit(1);
+let spec;
+if (LOCAL_SPEC) {
+  spec = JSON.parse(readFileSync(LOCAL_SPEC, "utf8"));
+} else {
+  const res = await fetch(`${BASE}/v1/openapi.json`, { headers: { "user-agent": "sume-cli schema sync" } });
+  if (!res.ok) {
+    console.error(`GET ${BASE}/v1/openapi.json answered ${res.status}`);
+    process.exit(1);
+  }
+  spec = await res.json();
 }
-const spec = await res.json();
 
 function resolve(node, seen = new Set()) {
   if (Array.isArray(node)) return node.map((n) => resolve(n, seen));
@@ -72,10 +88,11 @@ for (const [name, path] of Object.entries(ROUTERS)) {
     console.error(`The OpenAPI document has no request schema for POST ${path}.`);
     process.exit(1);
   }
-  const { properties, required = [] } = schema;
+  const { properties, required = [], additionalProperties } = schema;
   routers[name] = {
     endpoint: `POST ${path}`,
     required,
+    ...(additionalProperties === true ? { additionalProperties: true } : {}),
     fields: Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, compact(v)])),
   };
 }

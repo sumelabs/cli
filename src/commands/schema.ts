@@ -2,10 +2,10 @@ import type { Router } from "../api/client.ts";
 import type { CatalogModel } from "../api/types.ts";
 import type { Context } from "../context.ts";
 import type { CommandSpec, Parsed } from "../lib/args.ts";
-import { routerFor } from "../lib/body.ts";
+import { CUSTOM_MODEL_ENDPOINTS, endpointFor, routerFor } from "../lib/body.ts";
 import { CliError, ExitCode } from "../lib/errors.ts";
 import { modelFields } from "../lib/model-fields.ts";
-import { FIELD_FLAGS, fieldType, routerSchema } from "../lib/schema.ts";
+import { ALL_ROUTERS, FIELD_FLAGS, fieldType, routerSchema } from "../lib/schema.ts";
 import type { FieldSchema } from "../lib/schema-types.ts";
 import { type Palette, wrap } from "../lib/ui.ts";
 import { resolveModel } from "./shared.ts";
@@ -31,7 +31,9 @@ export const schema: CommandSpec = {
 
 /** The router the vendored schemas file a model id under, if they know it. */
 export function vendoredRouter(id: string): Router | undefined {
-  for (const router of ["image", "video"] as const) {
+  const custom = CUSTOM_MODEL_ENDPOINTS[id];
+  if (custom) return custom.router;
+  for (const router of ALL_ROUTERS) {
     const models: readonly unknown[] = routerSchema(router).fields.model?.enum ?? [];
     if (models.includes(id)) return router;
   }
@@ -59,7 +61,8 @@ async function schemaCommand(parsed: Parsed, ctx: Context): Promise<number> {
   const id = parsed.args[0] as string;
   const live = await liveModel(ctx, id);
   const router = vendoredRouter(id) ?? (live ? routerFor(live) : await routerForModel(ctx, id));
-  const { endpoint, required } = routerSchema(router);
+  const { required } = routerSchema(router);
+  const endpoint = live ? `POST ${endpointFor(live)}` : routerSchema(router).endpoint;
   const fields = modelFields(router, id, live?.capabilities, routerSchema(router).fields);
   const showAll = parsed.flags.all === true;
   const visible = Object.entries(fields).filter(([name, f]) => name !== "model" && (showAll || !f.deprecated));
@@ -80,6 +83,7 @@ async function schemaCommand(parsed: Parsed, ctx: Context): Promise<number> {
     all: showAll,
     fields,
     narrowed: live !== null,
+    endpoint,
   })) {
     ui.out(line);
   }
@@ -104,10 +108,13 @@ export function renderInputs(
     fields?: Readonly<Record<string, FieldSchema>>;
     /** True when `fields` came from the live catalog row. */
     narrowed?: boolean;
+    /** Exact endpoint string (defaults to the router schema's endpoint). */
+    endpoint?: string;
   } = {},
 ): string[] {
   const schema = routerSchema(router);
-  const { endpoint, required } = schema;
+  const endpoint = options.endpoint ?? schema.endpoint;
+  const { required } = schema;
   const fields = options.fields ?? schema.fields;
   const rows: { name: string; type: string; flag: string; note: string; field: FieldSchema }[] = [];
   for (const [name, field] of Object.entries(fields)) {

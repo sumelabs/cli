@@ -18,7 +18,11 @@ export const ROUTER_SCHEMAS = {
           "gpt-image-2.5-sunburst",
           "gpt-image-2.6",
           "gpt-image-2.6-sunburst",
+          "seedream-5.5",
+          "flux-3-image",
+          "flux-3-image-klein",
           "gpt-image-2",
+          "nano-banana-3",
           "nano-banana-2.1",
           "nano-banana-pro",
           "seedream-5-lite",
@@ -32,15 +36,26 @@ export const ROUTER_SCHEMAS = {
           "recraft-v4",
           "qwen-image-max",
           "qwen-image-layered",
+          "seedream-5.5-layers",
+          "nano-banana-3-layers",
           "qwen-image-angles",
+          "topaz-upscale",
+          "topaz-upscale-creative",
+          "sam-3",
+          "ideogram-vectorize",
           "ideogram-v4.5",
           "nano-banana",
           "flux-kontext-max",
+          "flux-kontext-pro",
+          "flux-pro-1.1-ultra",
+          "flux-pro-1.1-ultra-raw",
           "wan-2.2",
           "recraft-v4.1",
           "seedream-5-flash",
           "z-image",
           "flux-2-max",
+          "flux-2-klein-9b",
+          "flux-2-klein-4b",
           "kling-image-o1",
           "kling-image-3-omni",
           "seedream-5-pro",
@@ -87,7 +102,7 @@ export const ROUTER_SCHEMAS = {
           "transparent",
           "opaque"
         ],
-        "description": "GPT Image 2.5 Flare and Sunburst only."
+        "description": "GPT Image 2.5 and 2.6 Flare and Sunburst, and Seedream 5.5 (a transparent background needs png output), and Nano Banana 3 (a transparent background needs png or webp output)."
       },
       "frame_count": {
         "type": "integer",
@@ -100,6 +115,48 @@ export const ROUTER_SCHEMAS = {
         "minimum": 20,
         "maximum": 2000,
         "description": "GPT Image 2.6 with output_format gif only: each frame's delay in ms, rounded to 10 (default 200)."
+      },
+      "moderation": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "low"
+        ],
+        "description": "GPT Image 2.5 and 2.6 Flare and Sunburst only: OpenAI content moderation, auto (default) or low (less strict). Same price."
+      },
+      "thinking_level": {
+        "type": "string",
+        "enum": [
+          "minimal",
+          "medium",
+          "high"
+        ],
+        "description": "Nano Banana 3 only: how much the model reasons before it draws, minimal, medium or high (Google's default when omitted). Same price."
+      },
+      "person_generation": {
+        "type": "string",
+        "enum": [
+          "allow_all",
+          "allow_adult",
+          "allow_none"
+        ],
+        "description": "Nano Banana 3 only: whether people may appear, allow_all, allow_adult (no children) or allow_none. Google's default when omitted."
+      },
+      "safety_filter_level": {
+        "type": "string",
+        "enum": [
+          "block_low_and_above",
+          "block_medium_and_above",
+          "block_only_high",
+          "off"
+        ],
+        "description": "Nano Banana 3 only: Google's safety filter for harassment, hate, sexual and dangerous content, block_low_and_above (strictest), block_medium_and_above, block_only_high or off. Google's default when omitted."
+      },
+      "output_compression": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100,
+        "description": "GPT Image 2.5 and 2.6 Flare and Sunburst with output_format jpeg or webp only: compression level 0-100 (default 100). Same price."
       },
       "complexity": {
         "type": "string",
@@ -205,15 +262,7 @@ export const ROUTER_SCHEMAS = {
       },
       "resolution": {
         "type": "string",
-        "enum": [
-          "0.5K",
-          "1K",
-          "2K",
-          "4K",
-          "720p",
-          "1080p"
-        ],
-        "description": "Model-specific: nano-banana uses the K tiers; ideogram-v4.5 accepts 1K or 2K; Higgsfield Soul accepts 720p or 1080p."
+        "description": "Model-specific resolution tier (`0.5K`, `1K`, `1.5K`, `2K`, `4K`, `8K`, `720p`, `1080p`) or custom `WIDTHxHEIGHT` pixels on `nano-banana-3`. `nano-banana-3` takes `1K` (default), `2K`, `4K`, `8K`, or custom `WIDTHxHEIGHT` (for example `2560x1440`; total pixels from 512×512 to 2048×2048 and aspect ratio 1:8 to 8:1; omit `aspect_ratio` or set it to `auto`; billed at `1K` up to 1,048,576 px and `2K` above); ideogram-v4.5 accepts 1K or 2K; seedream-5.5 accepts 1K, 1.5K or 2K; Higgsfield Soul accepts 720p or 1080p; `topaz-upscale` and `topaz-upscale-creative` take 2K, 4K (default) or 8K. Only nano-banana-3 and the two Topaz upscalers take 8K."
       },
       "rendering_speed": {
         "type": "string",
@@ -226,15 +275,15 @@ export const ROUTER_SCHEMAS = {
       "n": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 10,
+        "maximum": 100,
         "deprecated": true,
         "description": "Alias for num_images. Prefer num_images."
       },
       "num_images": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 10,
-        "description": "Images to make: 1 to 4. `qwen-image-layered` takes 2 to 10 here, one layer each."
+        "maximum": 100,
+        "description": "Images to make: 1 to 4. `qwen-image-layered` takes 2 to 10 here, one layer each. `seedream-5.5-layers` takes 2 to 100: the base image plus its layers, each one billed. `nano-banana-3-layers` takes 2 to 8 (default 4): the most layers to make, background plate included."
       },
       "output_format": {
         "type": "string",
@@ -245,7 +294,8 @@ export const ROUTER_SCHEMAS = {
           "webp",
           "gif",
           "svg"
-        ]
+        ],
+        "description": "`svg` is a sanitized vector image. `gpt-image-2.6` draws one from a prompt. `nano-banana-3` makes a layered SVG at 1K or 2K, from a prompt or reference images: named groups, each raster layer inline and live text, followed by a flat PNG of the same picture. Each Nano Banana 3 SVG is charged at Google's list for 2 raster layers and a text and thinking allowance, or for Google's token count when it is higher; the job result's `usage` carries that count."
       },
       "format": {
         "type": "string",
@@ -261,7 +311,7 @@ export const ROUTER_SCHEMAS = {
       },
       "model_params": {
         "type": "object",
-        "description": "Empty allowlist in v1; omit or send {}. `higgsfield-ai-influencer` takes `tier` (`normal`, `freak` or `total`) and `selection` (a group id to up to 4 option ids)."
+        "description": "Empty allowlist in v1; omit or send {}. `higgsfield-ai-influencer` takes `tier` (`normal`, `freak` or `total`) and `selection` (a group id to up to 4 option ids). `topaz-upscale` takes `upscale_model` (`Standard V2` default, `Upscale High Fidelity V3`, `Low Resolution V2`, `CGI`, `Text Refine`); `topaz-upscale-creative` takes `upscale_model` (`Bloom 2` default, `Bloom`, `Bloom Realism`) and `creativity` (1 to 9, default 3; 1 to 4 for `Bloom Realism`). `ideogram-vectorize` takes `vector_mode` (`default` keeps finer detail, `simple` uses fewer shapes)."
       },
       "metadata": {
         "type": "object",
@@ -293,6 +343,44 @@ export const ROUTER_SCHEMAS = {
         "type": "string",
         "maxLength": 200,
         "description": "Optional. A project in this workspace (the Studio project's id) to file the job in, as if it were made inside that project in Studio. The job then shows under that project in Studio and in Usage. An unknown, archived or other-workspace project returns 404 project_not_found before anything is charged."
+      },
+      "media": {
+        "type": "object",
+        "description": "Optional. Who can open this job's outputs and for how long Sume keeps them, overriding the workspace's media settings (`GET /v1/workspaces/{workspace_id}/media-settings`). A workspace Sume locked for an enterprise account accepts only stricter values (`409 media_settings_locked`). A private media URL sent as input must carry a valid, unexpired signature (`400 private_media_link_invalid`).",
+        "required": [],
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public_by_link",
+              "private"
+            ],
+            "description": "`public_by_link`: anyone who has an output's URL can open it, with no expiry. `private`: outputs are stored privately and every read returns a fresh signed URL that expires."
+          },
+          "url_ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Lifetime of each signed URL for this job's private outputs, in seconds (60 to 604800). Applies to every read and to the webhook."
+          },
+          "delete_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 3600,
+            "maximum": 315360000,
+            "description": "Delete this job's outputs this many seconds after it finishes. `null` keeps them."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "url",
+              "base64"
+            ],
+            "description": "`base64` adds `base64` (the file's bytes) to each image artifact of up to 20 MB on reads of the job, beside `url`. Images only; not returned over MCP."
+          }
+        }
       }
     }
   },
@@ -310,16 +398,21 @@ export const ROUTER_SCHEMAS = {
           "higgsfield-genjutsu-light",
           "higgsfield-genjutsu-light-object-swap",
           "seedance-2.5",
+          "seedance-2.5-flash",
           "seedance-2-mini",
           "seedance-2",
           "seedance-2-fast",
           "kling-3",
           "wan-3.0",
           "grok-imagine-video-1.5",
+          "flux-3-video",
           "minimax-h3",
           "minimax-h3-max",
           "gemini-omni-flash-1.1",
           "gemini-omni-flash-1.2",
+          "magi-2",
+          "happywan",
+          "happywan-prime",
           "vidu-q4",
           "vidu-q4-reference",
           "veo-3.1",
@@ -327,6 +420,11 @@ export const ROUTER_SCHEMAS = {
           "veo-3.1-lite",
           "kling-4",
           "kling-4-omni",
+          "kling-4-flash",
+          "kling-3-omni",
+          "kling-3-turbo",
+          "kling-o1",
+          "kling-2.6",
           "vidu-q3-pro",
           "vidu-q3-turbo",
           "vidu-q3",
@@ -336,13 +434,13 @@ export const ROUTER_SCHEMAS = {
           "wand-vega-1.0-lite",
           "wand-vega-1.0-pro",
           "wand-vega-1.5-pro",
+          "wand-vega-1.0-max",
+          "wand-vega-1.0-pro-fast",
+          "wand-vega-1.0-pro-mini",
           "mingmou-1",
           "hunyuan-1.5",
           "hailuo-h3-regen",
           "heygen-video-1",
-          "kling-2.6",
-          "kling-3-turbo",
-          "kling-3-omni",
           "hailuo-2.3",
           "hailuo-2.3-fast",
           "happy-horse-1.0",
@@ -357,6 +455,10 @@ export const ROUTER_SCHEMAS = {
           "omnihuman-1.5",
           "omnihuman-2",
           "wan-2.2-speech-to-video",
+          "heygen-avatar-6",
+          "heygen-avatar-6-turbo",
+          "happywan-avatar",
+          "happywan-prime-avatar",
           "sync-lipsync-3",
           "sync-lipsync-2-pro",
           "sync-lipsync-2",
@@ -373,6 +475,10 @@ export const ROUTER_SCHEMAS = {
           "sumelabs/depth-anything-video",
           "sumelabs/depth-anything-v3-video",
           "sumelabs/wand",
+          "sumelabs/video-background-remover",
+          "sumelabs/video-relighter",
+          "mirelo-sfx-2.0",
+          "flux-video-edit-fast",
           "auto-",
           "sume/auto",
           "auto"
@@ -391,7 +497,7 @@ export const ROUTER_SCHEMAS = {
       "image_url": {
         "type": "string",
         "format": "uri",
-        "description": "Optional first-frame image URL. Required for grok-imagine-video-1.5."
+        "description": "Optional first-frame image URL."
       },
       "first_frame_url": {
         "type": "string",
@@ -402,7 +508,7 @@ export const ROUTER_SCHEMAS = {
       "end_image_url": {
         "type": "string",
         "format": "uri",
-        "description": "Optional end-frame image URL. Requires image_url or first_frame_url. Not supported by grok-imagine-video-1.5."
+        "description": "Optional end-frame image URL. Requires image_url or first_frame_url, except on happywan and happywan-prime, which also take a last frame alone. Not supported by grok-imagine-video-1.5."
       },
       "last_frame_url": {
         "type": "string",
@@ -413,7 +519,7 @@ export const ROUTER_SCHEMAS = {
       "video_url": {
         "type": "string",
         "format": "uri",
-        "description": "Source clip for video-to-video models. gemini-omni-flash-1.1 (edit): the prompt describes the edit, resolution is optional (default 720p), aspect_ratio is rejected and duration is not sent to the provider and does not set the price: an edit is charged for the clip's length read from the file, rounded up, at least 3 s and at most 10 s, at the output rate, plus a per-second source fee for up to 10 s (an unreadable clip is charged 10 s); cannot be combined with image_url / end_image_url / reference_*_urls — use reference_video_urls when the clip should condition a fresh generation instead. higgsfield-genjutsu (Motion Transfer) and higgsfield-genjutsu-object-swap (Object Swap) require video_url together with reference_image_urls and the inspected source duration; output keeps the source length. They are charged for every second of the source read from the file, rounded up (an unreadable clip is charged 30 s); duration is still checked but does not set the price."
+        "description": "Source clip for video-to-video models. gemini-omni-flash-1.1 (edit): the prompt describes the edit, resolution is optional (default 720p), aspect_ratio is rejected and duration is not sent to the provider and does not set the price: an edit is charged for the clip's length read from the file, rounded up, at least 3 s and at most 10 s, at the output rate, plus a per-second source fee for up to 10 s (an unreadable clip is charged 10 s); cannot be combined with image_url / end_image_url / reference_*_urls — use reference_video_urls when the clip should condition a fresh generation instead. higgsfield-genjutsu (Motion Transfer) and higgsfield-genjutsu-object-swap (Object Swap) require video_url together with reference_image_urls and the inspected source duration; output keeps the source length. They are charged for every second of the source read from the file, rounded up (an unreadable clip is charged 30 s); duration is still checked but does not set the price. happywan and happywan-prime edit a clip of 2–45 s by prompt, with optional reference_image_urls and reference_audio_urls, and keep its length and shape; with extend: true they add duration seconds to it instead. Sume reads the clip's length before the job and bills it with the output (see the catalog row); a clip it cannot read is refused before any charge."
       },
       "audio_url": {
         "type": "string",
@@ -499,16 +605,85 @@ export const ROUTER_SCHEMAS = {
       },
       "background": {
         "type": "object",
-        "description": "sam-3-video only: removes video_url's background, keeping what prompt names (such as the person). duration is required: the clip's length in whole seconds, rounded up (2-60).",
+        "description": "sumelabs/video-background-remover (and the retired sam-3-video): removes video_url's background. duration is required: the clip's length in whole seconds, rounded up (1-600); the API reads the clip's length from the file and bills it when it is longer. sam-3-video took a prompt (what to keep) and output cutout or mask only.",
         "required": [],
         "properties": {
           "output": {
             "type": "string",
             "enum": [
               "cutout",
-              "mask"
+              "mask",
+              "replace"
             ],
-            "description": "cutout (default): the subject alone; mask: its mask."
+            "description": "cutout (default): a transparent WebM of the subject; mask: a black-and-white MP4 of the matte (white is the subject); replace: an MP4 of the subject on image_url or video_url, or on white when neither is sent (the default when either is sent)."
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "sumelabs/video-background-remover with output replace: a picture to put behind the subject, scaled to fill the frame."
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "sumelabs/video-background-remover with output replace: a video to put behind the subject, scaled to fill the frame and looped when shorter. Send image_url or video_url, not both."
+          }
+        }
+      },
+      "relight": {
+        "type": "object",
+        "description": "sumelabs/video-relighter only: relights outdoor footage in video_url, keeping its framing, camera and motion. resolution is the output's size (480p, 720p (default) or 1080p) and sets the price. duration is required: the clip's length in whole seconds, rounded up (1-600); only the first 120 s is relit and billed, at least 3 s.",
+        "required": [],
+        "properties": {
+          "lighting": {
+            "type": "string",
+            "enum": [
+              "hard_sunlight",
+              "noon_sun",
+              "low_sun",
+              "golden_hour",
+              "soft_daylight",
+              "warm_afternoon",
+              "cool_daylight",
+              "overcast",
+              "backlight",
+              "hazy_backlight",
+              "moonlight",
+              "starry",
+              "street_lights",
+              "city_glow",
+              "blue_hour"
+            ],
+            "description": "Lighting preset (default hard_sunlight). moonlight, starry, street_lights, city_glow and blue_hour re-render the shot at night."
+          },
+          "sun_direction": {
+            "type": "string",
+            "enum": [
+              "front",
+              "front-right",
+              "right",
+              "back-right",
+              "behind",
+              "back-left",
+              "left",
+              "front-left"
+            ],
+            "description": "Where the sun comes from, relative to the camera (default right). Night presets ignore it."
+          }
+        }
+      },
+      "sound": {
+        "type": "object",
+        "description": "mirelo-sfx-2.0 only: adds sound effects that follow video_url and returns the video with its new soundtrack; prompt (optional) describes the sounds. duration is required: the clip's length in whole seconds, rounded up (1-600), which is the length of sound made and billed.",
+        "required": [],
+        "properties": {
+          "negative_prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Sounds to avoid, such as music, voices or traffic."
+          },
+          "preserve_speech": {
+            "type": "boolean",
+            "description": "Keep the speech already in the clip while adding sound effects (default true)."
           }
         }
       },
@@ -530,7 +705,7 @@ export const ROUTER_SCHEMAS = {
       },
       "extend": {
         "type": "boolean",
-        "description": "seedance-2.5 only, with video_url: continue the clip instead of editing it. duration (4-30) is the length of the new part; the prompt says what happens next."
+        "description": "With video_url: continue the clip instead of editing it. On seedance-2.5, duration (4-30) is the length of the new part and the prompt says what happens next. On happywan and happywan-prime, duration (2-45) is the new footage and model_params.direction (forward, backward or both; default forward) says on which side it is added. Also accepted on flux-3-video and the WAND-Vega Pro models."
       },
       "source_duration": {
         "type": "integer",
@@ -540,17 +715,17 @@ export const ROUTER_SCHEMAS = {
       },
       "draft": {
         "type": "boolean",
-        "description": "seedance-2.5 only: a 480p draft at the 480p price. duration is required; video_url is not accepted. Finish a draft you keep with draft_job_id."
+        "description": "seedance-2.5 only: a 480p draft at the 480p price. duration (4 to 30 seconds) is required; a resolution other than 480p and video_url are not accepted. Finish a draft you keep with draft_job_id."
       },
       "draft_job_id": {
         "type": "string",
-        "description": "seedance-2.5 only: the id of a completed draft job in this workspace. Makes the same scene at 1080p, priced as 1080p for the draft's length. Send only model, draft_job_id and optionally resolution 1080p; the prompt, references, duration and aspect ratio come from the draft. A draft can be finished for 14 days after it is made; after that the request answers 410 draft_expired."
+        "description": "seedance-2.5 only: the id of a completed draft job in this workspace. Makes the same scene at 1080p (the default), 2K or 4K, priced as a Seedance 2.5 clip of that resolution for the draft's length; a draft made with reference_video_urls finishes at 1080p or 4K (2K takes no video input), and a 1:1 draft at 1080p or 4K. Send only model, draft_job_id and optionally resolution (1080p, 2K or 4K); the prompt, references, duration, aspect ratio and sound come from the draft, and sending one of them answers 400. A draft is finished once: another finish answers 409 draft_already_finished while a finish of it is queued, processing or completed, and a retry with the finish's own Idempotency-Key returns that job. A draft still running answers 409 draft_not_ready; an id that is not a completed draft of this workspace answers 404 draft_not_found. A draft can be finished for 7 days after it is made; after that the request answers 410 draft_expired. When the model's provider no longer holds the draft, the finish fails with public_reason draft_unavailable and later requests for that draft answer 410 draft_unavailable; nothing is charged."
       },
       "reference_image_urls": {
         "type": "array",
         "minItems": 1,
-        "maxItems": 30,
-        "description": "Reference images. seedance-2.5 takes up to 30 (50 reference files in all); most other models up to 9 or 10. On higgsfield-genjutsu and higgsfield-genjutsu-object-swap, 1–8 Genjutsu references.",
+        "maxItems": 50,
+        "description": "Reference images. seedance-2.5 takes up to 30 (50 reference files in all); seedance-2.5-flash up to 10 (20 in all); magi-2 up to 10; happywan and happywan-prime up to 50 (also beside video_url on an edit); most other models up to 9 or 10. On higgsfield-genjutsu and higgsfield-genjutsu-object-swap, 1–8 Genjutsu references.",
         "items": {
           "type": "string",
           "format": "uri"
@@ -560,7 +735,7 @@ export const ROUTER_SCHEMAS = {
         "type": "array",
         "minItems": 1,
         "maxItems": 10,
-        "description": "Reference clips that condition a fresh generation (not the edit source — see video_url). seedance-2.5 takes up to 10, at most 30.2 seconds in all; most other models up to 3 or 5. gemini-omni-flash-1.1 accepts at most 3, each at most 3 seconds; address them in the prompt as <VIDEO_REF_0>, <VIDEO_REF_1>, ... (0-based, list order).",
+        "description": "Reference clips that condition a fresh generation (not the edit source — see video_url). seedance-2.5 takes up to 10, at most 30.2 seconds in all, and seedance-2.5-flash up to 5; magi-2 up to 5, 2–30 seconds each and 30 seconds in all; happywan and happywan-prime up to 10, 2–45 seconds each and 45 seconds in all, billed on top of duration (see the catalog row); kling-4-omni takes up to 5 motion, camera or style references (feature videos), 3–30 seconds each and 30 seconds in all, named @video_1, @video_2… in the prompt, and bills the reference seconds plus the output seconds (at least twice the output); most other models up to 3 or 5. gemini-omni-flash-1.1 accepts at most 3, each at most 3 seconds; address them in the prompt as <VIDEO_REF_0>, <VIDEO_REF_1>, ... (0-based, list order).",
         "items": {
           "type": "string",
           "format": "uri"
@@ -570,6 +745,7 @@ export const ROUTER_SCHEMAS = {
         "type": "array",
         "minItems": 1,
         "maxItems": 10,
+        "description": "Reference audio that sets the voice, music or sound of a fresh generation (not lip-sync: audio_url is the speech for lip-sync models). seedance-2.5 takes up to 10 MP3 or WAV files (seedance-2.5-flash up to 5), each 1.8–30.2 seconds and at most 15 MB, at most 30.2 seconds in all, alongside at least one reference image or clip; name them in the prompt as @Audio1, @Audio2, ... in list order. Reference audio is not billed. magi-2 takes up to 5, 2–30 seconds each and 30 seconds in all, with or without other references. happywan and happywan-prime take up to 10, 2–45 seconds each and 45 seconds in all, with or without other references, and beside video_url on an edit; it is not billed. Most other models that take reference audio take up to 3.",
         "items": {
           "type": "string",
           "format": "uri"
@@ -589,7 +765,7 @@ export const ROUTER_SCHEMAS = {
           "4k",
           "8K"
         ],
-        "description": "Defaults to provider/runtime defaults when omitted (typically 720p; MiniMax H3 / H3 Max default to 768p). Each model takes only the resolutions its catalog row lists in capabilities.resolutions — higgsfield-genjutsu, higgsfield-genjutsu-object-swap, higgsfield-genjutsu-light, higgsfield-genjutsu-light-object-swap, seedance-2.5, wan-3.0, wan-3.0-prime: 480p, 720p, 1080p; seedance-2-mini, seedance-2-fast, grok-imagine-video-1.5, higgsfield-cinema-studio-4, veed-fabric-1.0, veed-fabric-1.0-fast, infinitalk, wan-2.2-speech-to-video, infinitalk-video: 480p, 720p; seedance-2: 480p, 720p, 1080p, 4K; kling-3, kling-2.6, veed-subtitles: 1080p; minimax-h3: 768p, 2K, 4K; minimax-h3-max: 480p, 768p, 1080p; gemini-omni-flash-1.1, gemini-omni-flash-1.2: 360p, 720p, 1080p, 4K; vidu-q4, vidu-q4-reference: 540p, 720p, 1080p, 2K, 4K; veo-3.1, veo-3.1-fast, veo-3.1-lite, kling-4, kling-4-omni, vidu-q3-pro, vidu-q3-mix, kling-3-turbo, kling-3-omni, happy-horse-1.0, happy-horse-1.1: 720p, 1080p; vidu-q3-turbo, vidu-q3: 540p, 720p, 1080p; pixverse-c1, pixverse-v6: 360p, 540p, 720p, 1080p; wand-vega-1.0-lite: 768p, 1080p, 2K, 4K; wand-vega-1.0-pro, wand-vega-1.5-pro, mingmou-1, hunyuan-1.5: 720p, 1080p, 2K, 4K; hailuo-h3-regen: 2K; heygen-video-1: 480p, 768p, 1080p, 2K; hailuo-2.3, hailuo-2.3-fast: 768p, 1080p; kling-avatar-2.0-pro, kling-avatar-2.0, omnihuman-2, sync-lipsync-3, sync-lipsync-2-pro, sync-lipsync-2, kling-lipsync, latentsync, veed-lipsync, pixverse-lipsync, veed-dubbing, sam-3-video, luma-ray-2-flash-reframe, sumelabs/depth-anything-video, sumelabs/depth-anything-v3-video: ; omnihuman-1.5: 720p; topaz-video: 720p, 1080p, 4K; sumelabs/wand: 720p, 1080p, 2K, 4K, 8K. Aliases: seedance-2, minimax-h3, gemini-omni-flash-1.1, gemini-omni-flash-1.2, vidu-q4, vidu-q4-reference, wand-vega-1.0-lite, wand-vega-1.0-pro, wand-vega-1.5-pro, mingmou-1, hunyuan-1.5, topaz-video, sumelabs/wand also accept 4k (renders 4K); kling-3 also accept 720p (renders 1080p). 768p is MiniMax H3 / H3 Max native; minimax-h3-max 1080p is latent refinement from native 768p, and minimax-h3 2K / 4K are 768p upscales. sumelabs/wand (WAND depth) is priced by the clip's size, 720p, 1080p, 2K, 4K or 8K by its shorter side, which the API reads from video_url; send resolution only when the file cannot be read."
+        "description": "Defaults to provider/runtime defaults when omitted (typically 720p; MiniMax H3 / H3 Max default to 768p). Each model takes only the resolutions its catalog row lists in capabilities.resolutions — higgsfield-genjutsu, higgsfield-genjutsu-object-swap, higgsfield-genjutsu-light, higgsfield-genjutsu-light-object-swap, wan-3.0, grok-imagine-video-1.5, happywan, happywan-prime, wan-3.0-prime, sumelabs/video-relighter: 480p, 720p, 1080p; seedance-2.5, kling-3, kling-4, kling-4-omni, kling-4-flash, kling-3-omni, kling-3-turbo, kling-o1, kling-2.6, wand-vega-1.0-max: 480p, 720p, 1080p, 2K, 4K; seedance-2.5-flash, seedance-2-mini, seedance-2-fast, higgsfield-cinema-studio-4, veed-fabric-1.0, veed-fabric-1.0-fast, infinitalk, wan-2.2-speech-to-video, happywan-avatar, happywan-prime-avatar, infinitalk-video: 480p, 720p; seedance-2: 480p, 720p, 1080p, 4K; flux-3-video, veo-3.1, veo-3.1-fast, veo-3.1-lite, vidu-q3-pro, vidu-q3-mix, happy-horse-1.0, happy-horse-1.1: 720p, 1080p; minimax-h3: 768p, 2K, 4K; minimax-h3-max: 480p, 768p, 1080p; gemini-omni-flash-1.1, gemini-omni-flash-1.2: 360p, 720p, 1080p, 4K; vidu-q4, vidu-q4-reference: 540p, 720p, 1080p, 2K, 4K; vidu-q3-turbo, vidu-q3: 540p, 720p, 1080p; pixverse-c1, pixverse-v6: 360p, 540p, 720p, 1080p; wand-vega-1.0-lite: 480p, 768p, 1080p, 2K, 4K; wand-vega-1.0-pro, wand-vega-1.5-pro, wand-vega-1.0-pro-fast, wand-vega-1.0-pro-mini, mingmou-1, hunyuan-1.5: 720p, 1080p, 2K, 4K; hailuo-h3-regen: 2K; heygen-video-1: 480p, 768p, 1080p, 2K; magi-2, veed-subtitles: 1080p; hailuo-2.3, hailuo-2.3-fast: 768p, 1080p; kling-avatar-2.0-pro, kling-avatar-2.0, omnihuman-2, sync-lipsync-3, sync-lipsync-2-pro, sync-lipsync-2, kling-lipsync, latentsync, veed-lipsync, pixverse-lipsync, veed-dubbing, sam-3-video, luma-ray-2-flash-reframe, sumelabs/depth-anything-video, sumelabs/depth-anything-v3-video, sumelabs/video-background-remover, mirelo-sfx-2.0: ; omnihuman-1.5, flux-video-edit-fast: 720p; heygen-avatar-6, heygen-avatar-6-turbo: 1080p, 2K; topaz-video: 720p, 1080p, 4K; sumelabs/wand: 720p, 1080p, 2K, 4K, 8K. Aliases: seedance-2.5, seedance-2, kling-3, minimax-h3, gemini-omni-flash-1.1, gemini-omni-flash-1.2, vidu-q4, vidu-q4-reference, kling-4, kling-4-omni, kling-4-flash, kling-3-omni, kling-3-turbo, kling-o1, kling-2.6, wand-vega-1.0-lite, wand-vega-1.0-pro, wand-vega-1.5-pro, wand-vega-1.0-max, wand-vega-1.0-pro-fast, wand-vega-1.0-pro-mini, mingmou-1, hunyuan-1.5, topaz-video, sumelabs/wand also accept 4k (renders 4K). 768p is MiniMax H3 / H3 Max native; minimax-h3-max 1080p is latent refinement from native 768p, and minimax-h3 2K / 4K are 768p upscales. gemini-omni-flash-1.1 renders 360p and 720p natively; its 1080p and 4K are upscales of the 720p render. sumelabs/wand (WAND depth) is priced by the clip's size, 720p, 1080p, 2K, 4K or 8K by its shorter side, which the API reads from video_url; send resolution only when the file cannot be read."
       },
       "duration": {
         "oneOf": [
@@ -605,11 +781,11 @@ export const ROUTER_SCHEMAS = {
             ]
           }
         ],
-        "description": "Requested clip duration in seconds. wan-3.0 accepts 2-30; seedance-2.5 accepts 4-30; MiniMax H3 / H3 Max accept 5-15; gemini-omni-flash-1.1 accepts 3-10 (default 8; ignored by the provider on edit); higgsfield-genjutsu and higgsfield-genjutsu-object-swap require the source length, 4-30; veo-3.1 / veo-3.1-fast / veo-3.1-lite accept 4, 6 or 8 (default 8); WAND-Vega 1.0 Lite / 1.0 Pro / 1.5 Pro accept 4-15 (default 5); mingmou-1 accepts 5 or 10; hunyuan-1.5 accepts 5; hailuo-h3-regen requires the source length, 5-16 (rounded up; reserve-only, output keeps the source length); heygen-video-1 accepts 5-30 or auto (default 5; over 15 s for text or a first frame only); lipsync models require the clip's length (the audio's, for an image row), each within its catalog range, up to 60; veed-subtitles and veed-dubbing require the source clip's length, 2-600; topaz-video, sam-3-video and depth-anything-video require the source clip's length, 2-60; luma-ray-2-flash-reframe requires it, 2-10; every other model is capped at 15."
+        "description": "Requested clip duration in seconds. wan-3.0 accepts 2-30; happywan and happywan-prime accept 2-45 (default 5; on an edit the result keeps the source's length and duration is not read); seedance-2.5, seedance-2.5-flash and magi-2 accept 4-30; MiniMax H3 / H3 Max accept 5-15; gemini-omni-flash-1.1 accepts 3-10 (default 8; ignored by the provider on edit); higgsfield-genjutsu and higgsfield-genjutsu-object-swap require the source length, 4-30; veo-3.1 / veo-3.1-fast / veo-3.1-lite accept 4, 6 or 8 (default 8); WAND-Vega 1.0 Lite / 1.0 Pro / 1.5 Pro accept 4-15 (default 5); mingmou-1 accepts 5 or 10; hunyuan-1.5 accepts 5; hailuo-h3-regen requires the source length, 5-16 (rounded up; reserve-only, output keeps the source length); heygen-video-1 accepts 5-30 or auto (default 5; over 15 s for text or a first frame only); lipsync models require the clip's length (the audio's, for an image row), each within its catalog range, up to 60; veed-subtitles and veed-dubbing require the source clip's length, 2-600; topaz-video, sam-3-video and depth-anything-video require the source clip's length, 2-60; luma-ray-2-flash-reframe requires it, 2-10; sumelabs/video-background-remover, sumelabs/video-relighter and mirelo-sfx-2.0 require it, 1-600, and bill the length read from the file when it is longer; every other model is capped at 15."
       },
       "duration_seconds": {
         "type": "integer",
-        "minimum": 2,
+        "minimum": 1,
         "maximum": 600,
         "description": "Alias of duration."
       },
@@ -628,13 +804,61 @@ export const ROUTER_SCHEMAS = {
           "21:9",
           "16:9",
           "4:3",
+          "3:2",
           "1:1",
+          "2:3",
           "3:4",
-          "9:16"
-        ]
+          "9:16",
+          "4:5",
+          "5:4",
+          "9:21"
+        ],
+        "description": "Each model takes the ratios its catalog row lists (capabilities.aspect_ratios); a ratio the model does not list is refused. auto does not take 4:5, 5:4, 9:21. heygen-avatar-6 and heygen-avatar-6-turbo take 16:9, 9:16, 1:1, 4:5, 5:4, auto with avatar_look_id, and no aspect_ratio without it."
       },
       "generate_audio": {
         "type": "boolean"
+      },
+      "keep_original_sound": {
+        "type": "boolean",
+        "description": "kling-4-omni with reference_video_urls only: true keeps the first reference video's own sound instead of generating new sound (Kling's audio: original); false or unset generates sound as generate_audio says. Other models refuse it."
+      },
+      "avatar_look_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "heygen-avatar-6 and heygen-avatar-6-turbo only: a look from GET /v1/video-router/avatar-looks to speak, instead of a photo in image_url. Send it with script and avatar_voice_id, or with audio_url. Other models refuse it."
+      },
+      "script": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1400,
+        "description": "heygen-avatar-6 and heygen-avatar-6-turbo with avatar_look_id only: the words the look speaks in the voice avatar_voice_id names, at most 1400 characters. The clip's length is known once it is spoken: an estimate is held and the clip's seconds are charged. Other models refuse it."
+      },
+      "avatar_voice_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "heygen-avatar-6 and heygen-avatar-6-turbo with script only: a voice from GET /v1/video-router/avatar-voices. Other models refuse it."
+      },
+      "motion_expressiveness": {
+        "type": "string",
+        "enum": [
+          "default",
+          "less"
+        ],
+        "description": "heygen-avatar-6 and heygen-avatar-6-turbo only: how much the speaker moves. Other models refuse it."
+      },
+      "output_width": {
+        "type": "integer",
+        "minimum": 128,
+        "maximum": 4096,
+        "description": "heygen-avatar-6 and heygen-avatar-6-turbo from a photo or a character video only: the clip's width in even whole pixels, sent with output_height. Refused with avatar_look_id, which takes aspect_ratio instead. Other models refuse it."
+      },
+      "output_height": {
+        "type": "integer",
+        "minimum": 128,
+        "maximum": 4096,
+        "description": "heygen-avatar-6 and heygen-avatar-6-turbo from a photo or a character video only: the clip's height in even whole pixels, sent with output_width. Other models refuse it."
       },
       "frame_images": {
         "type": "array",
@@ -678,7 +902,7 @@ export const ROUTER_SCHEMAS = {
       },
       "input_references": {
         "type": "array",
-        "maxItems": 20,
+        "maxItems": 70,
         "description": "Reference assets. Accepted on `auto-` in addition to `reference_*_urls`.",
         "items": {
           "type": "object",
@@ -735,7 +959,100 @@ export const ROUTER_SCHEMAS = {
       },
       "model_params": {
         "type": "object",
-        "description": "Reserved for per-model knobs. Empty allowlist in v1 — omit or send {}."
+        "description": "The model's own options, by the model's names for them. Each key below names the models that take it, with the values given here; a model refuses any other key with 400, and a model that takes none (auto too) refuses any key: omit it or send {}. The Kling rows of GET /v1/video-router/models also list their keys in capabilities.model_params.",
+        "required": [],
+        "properties": {
+          "negative_prompt": {
+            "type": "string",
+            "description": "What to keep out of the clip, at most 2500 characters. Models: kling-4, kling-4-omni, kling-3, kling-4-flash, kling-3-omni, kling-3-turbo, kling-o1, kling-2.6."
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "The model's seed, 0 to 2147483647: the same prompt and seed give a similar clip. The top-level seed sets the same value. Models: kling-4, kling-4-omni, kling-3, kling-4-flash, kling-3-omni, kling-3-turbo, kling-o1, kling-2.6."
+          },
+          "shot_type": {
+            "type": "string",
+            "enum": [
+              "intelligence",
+              "customize"
+            ],
+            "description": "A clip of several shots. intelligence: the model splits the prompt into shots itself. customize: multi_prompt lists the shots. Models: kling-3, kling-3-omni."
+          },
+          "multi_prompt": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "The shots of shot_type customize (sending multi_prompt alone means customize): 1 to 6 of { prompt (1 to 512 characters), duration (whole seconds) }, whose durations add up to duration. Models: kling-3, kling-3-omni.",
+            "items": {
+              "type": "object",
+              "required": [
+                "prompt",
+                "duration"
+              ],
+              "properties": {
+                "prompt": {
+                  "type": "string"
+                },
+                "duration": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "enhance_prompt": {
+            "type": "boolean",
+            "description": "true lets the model rewrite the prompt before it renders (WAND-Vega's EnhancePromptMode). On magi-2 (default false), false sends the prompt as written with the model's own rewriter off, and true has Sume write the prompt into the timed caption the model was trained on before the run. Models: wand-vega-1.0-lite, wand-vega-1.0-pro, wand-vega-1.5-pro, wand-vega-1.0-max, wand-vega-1.0-pro-fast, wand-vega-1.0-pro-mini, magi-2."
+          },
+          "moderation": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "strict"
+            ],
+            "description": "WAND-Vega's content check level: standard (Moderation_L1) or strict (Moderation_L2). Models: wand-vega-1.0-lite, wand-vega-1.0-pro, wand-vega-1.5-pro, wand-vega-1.0-max, wand-vega-1.0-pro-fast, wand-vega-1.0-pro-mini."
+          },
+          "ai_label": {
+            "type": "boolean",
+            "description": "true adds an 「AI生成」 mark to the clip. Models: wand-vega-1.0-pro, wand-vega-1.5-pro, wand-vega-1.0-max, wand-vega-1.0-pro-fast, wand-vega-1.0-pro-mini."
+          },
+          "return_last_frame": {
+            "type": "boolean",
+            "description": "true adds the clip's last frame to the result as an image. Models: wand-vega-1.0-pro, wand-vega-1.5-pro, wand-vega-1.0-max, wand-vega-1.0-pro-fast, wand-vega-1.0-pro-mini."
+          },
+          "generate_mode": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "movie"
+            ],
+            "description": "WAND-Vega's GenerateMode: standard (Standard) or movie (StandardMovie). Models: wand-vega-1.0-lite."
+          },
+          "video_quality": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "fast",
+              "superfast"
+            ],
+            "description": "WAND-Vega's VideoQualityMode: standard (Standard), fast (Fast) or superfast (SuperFast). Models: wand-vega-1.0-lite."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "forward",
+              "backward",
+              "both"
+            ],
+            "description": "With extend: true and video_url, the side the new footage is added on: forward after the clip (the default), backward before it, both on both sides. Refused on any other request. Models: happywan, happywan-prime."
+          },
+          "motion_control": {
+            "type": "boolean",
+            "description": "With video_url and no extend, true copies the clip's movement onto a character instead of editing the clip: the first of reference_image_urls is the character and the others add an outfit, props or a place; with no image, the prompt describes the character. The prompt is optional with an image. true is refused on any other request; false is the default and changes nothing. Models: happywan, happywan-prime."
+          }
+        }
       },
       "metadata": {
         "type": "object",
@@ -774,6 +1091,44 @@ export const ROUTER_SCHEMAS = {
         "maxLength": 200,
         "description": "Optional. A project in this workspace (the Studio project's id) to file the job in, as if it were made inside that project in Studio. The job then shows under that project in Studio and in Usage. An unknown, archived or other-workspace project returns 404 project_not_found before anything is charged."
       },
+      "media": {
+        "type": "object",
+        "description": "Optional. Who can open this job's outputs and for how long Sume keeps them, overriding the workspace's media settings (`GET /v1/workspaces/{workspace_id}/media-settings`). A workspace Sume locked for an enterprise account accepts only stricter values (`409 media_settings_locked`). A private media URL sent as input must carry a valid, unexpired signature (`400 private_media_link_invalid`).",
+        "required": [],
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public_by_link",
+              "private"
+            ],
+            "description": "`public_by_link`: anyone who has an output's URL can open it, with no expiry. `private`: outputs are stored privately and every read returns a fresh signed URL that expires."
+          },
+          "url_ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Lifetime of each signed URL for this job's private outputs, in seconds (60 to 604800). Applies to every read and to the webhook."
+          },
+          "delete_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 3600,
+            "maximum": 315360000,
+            "description": "Delete this job's outputs this many seconds after it finishes. `null` keeps them."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "url",
+              "base64"
+            ],
+            "description": "`base64` adds `base64` (the file's bytes) to each image artifact of up to 20 MB on reads of the job, beside `url`. Images only; not returned over MCP."
+          }
+        }
+      },
       "prompt_enhancement": {
         "type": "string",
         "enum": [
@@ -789,7 +1144,7 @@ export const ROUTER_SCHEMAS = {
         "type": "integer",
         "minimum": 0,
         "maximum": 4294967295,
-        "description": "heygen-video-1 only: HeyGen's generation seed (unsigned 32-bit). The same prompt and seed return the same clip; random when omitted. Every other model refuses it."
+        "description": "heygen-video-1: HeyGen's generation seed (unsigned 32-bit); the same prompt and seed return the same clip, random when omitted. kling-4, kling-4-omni, kling-3, kling-4-flash, kling-3-omni, kling-3-turbo, kling-o1, kling-2.6: the model's seed, 0 to 2147483647, the same as model_params.seed. Every other model refuses it."
       },
       "end_user_id": {
         "type": "string",
@@ -939,6 +1294,1273 @@ export const ROUTER_SCHEMAS = {
             }
           ],
           "description": "An https URL, or HeyGen's {\"type\":\"url\",\"url\":\"https://…\"}. HeyGen's asset_id and base64 forms name files inside HeyGen's own workspace: upload with POST /v1/assets and send the URL instead (a 400 says so)."
+        }
+      }
+    }
+  },
+  "3d": {
+    "endpoint": "POST /v1/3d",
+    "required": [],
+    "additionalProperties": true,
+    "fields": {
+      "model": {
+        "type": "string",
+        "default": "tripo-3d-3.1",
+        "description": "3D model or tool id from `GET /v1/3d/models`. Defaults to `tripo-3d-3.1`. Generation models: `tripo-3d-3.1`, `tripo-3d-3.5`, `hy-3d-3.6`, `hy-3d-3.1`, `hy-3d-3.0`, `tripo-3d-p1`, `tripo-3d-p2`, `hi3d-3.0`, `hi3d-2.1`, `hy-3d-express`, `miora-3d-1.2`, `miora-3d`, `meshy-3d`. 3D tools: `hunyuan-3d-topology`, `hunyuan-3d-uv`, `hunyuan-3d-parts`, `hunyuan-3d-rig`, `hunyuan-3d-convert`, `hunyuan-3d-texture`, `tripo-3d-animate`."
+      },
+      "prompt": {
+        "type": "string",
+        "description": "Text description of the 3D object to generate, for models whose `inputs` include `text` (up to the model's `prompt.max_chars`)."
+      },
+      "image_url": {
+        "type": "string",
+        "format": "uri",
+        "description": "Public HTTPS image URL (front view photo) for image-to-3D, multiview-to-3D, or retexture."
+      },
+      "views": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 7,
+        "description": "Optional side views alongside `image_url` for multiview-to-3D (such as `back`, `left`, `right`, `top`, `bottom`, `left_front`, `right_front`, depending on the model).",
+        "items": {
+          "type": "object",
+          "required": [
+            "view",
+            "url"
+          ],
+          "properties": {
+            "view": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        }
+      },
+      "file_url": {
+        "type": "string",
+        "format": "uri",
+        "description": "Public HTTPS URL of an existing `.glb` model for 3D tools (Smart Topology, UV Unwrap, Parts, Auto Rig, Convert, Retexture, Animate)."
+      },
+      "animations": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 5,
+        "description": "1–5 preset animation ids for `tripo-3d-animate` (see `GET /v1/3d/models/tripo-3d-animate`).",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "medias": {
+        "type": "array",
+        "description": "Alternative unified media list: each item has `{ value, role }` where `value` is a public HTTPS URL or the job id of a finished generation of yours, and `role` is `image` (front photo), a named side view (`back`, `left`, `right`, …), or `model` (GLB for 3D tools).",
+        "items": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "value": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "options": {
+        "type": "object",
+        "description": "Optional map of model-specific parameters (such as `geometry_only`, `pbr`, `face_count`, `texture_quality`, `format`, `rig_type`). These fields may also be placed directly at the top level beside `model`."
+      },
+      "params": {
+        "description": "Optional wrapper object (or JSON string) containing generation parameters, matching MCP `generate_3d` calls."
+      },
+      "get_cost": {
+        "type": "boolean",
+        "description": "When `true`, returns the price quote without starting a job (alias for `?dry_run=true`)."
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "async",
+          "sync",
+          "subscribe",
+          "webhook"
+        ],
+        "description": "How the client learns the outcome. Every mode returns the job id in the first response. async (the default) returns immediately with polling URLs. sync and subscribe are aliases for the same bounded wait: they block for at most wait_timeout_seconds (max 30) when waiter capacity is available, and are not a long-lived subscription, an event stream, or a progress feed. webhook returns immediately and stores a callback for terminal delivery only. Prefer async or webhook for new integrations; for waits longer than 30 seconds, submit with async and poll status_url from the client. Note that `subscribe` here is unrelated to the SDK's subscribeFormatRun (a client-side poll loop) and to a run's communication.mode, whose only values are async and webhook."
+      },
+      "webhook_url": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 2048,
+        "description": "Public HTTPS callback URL. Localhost, private-network, and non-HTTPS URLs are rejected. Sume stores this URL for terminal job callback delivery when completion delivery is enabled. Delivery is terminal-only (job.completed, job.failed, job.canceled); there are no progress or partial callbacks, so keep status_url polling available as a backup. Sending this without an explicit mode selects mode webhook."
+      },
+      "wait_timeout_seconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 30,
+        "description": "Blocking wait budget for mode sync or subscribe, in seconds, clamped to 0-30. This bounds how long the HTTP request blocks, not how long the job may take: video, avatar-video, and face-swap jobs routinely outlast it. If no terminal update occurs before the timeout, or the API process has no available waiter capacity, the response is still 2xx and returns the current queued or processing job state with polling URLs. Continue with status_url and honor next_poll_after_seconds; do not submit a second paid job for the same intent."
+      },
+      "project_id": {
+        "type": "string",
+        "maxLength": 200,
+        "description": "Optional. A project in this workspace (the Studio project's id) to file the job in, as if it were made inside that project in Studio. The job then shows under that project in Studio and in Usage. An unknown, archived or other-workspace project returns 404 project_not_found before anything is charged."
+      },
+      "folder_id": {
+        "type": "string",
+        "maxLength": 200,
+        "description": "Optional, with `project_id`. A folder in that project (`GET /v1/projects/{project_id}/folders`) to put the job in as well. An unknown or deleted folder returns 404 folder_not_found before anything is charged."
+      },
+      "media": {
+        "type": "object",
+        "description": "Optional. Who can open this job's outputs and for how long Sume keeps them, overriding the workspace's media settings (`GET /v1/workspaces/{workspace_id}/media-settings`). A workspace Sume locked for an enterprise account accepts only stricter values (`409 media_settings_locked`). A private media URL sent as input must carry a valid, unexpired signature (`400 private_media_link_invalid`).",
+        "required": [],
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public_by_link",
+              "private"
+            ],
+            "description": "`public_by_link`: anyone who has an output's URL can open it, with no expiry. `private`: outputs are stored privately and every read returns a fresh signed URL that expires."
+          },
+          "url_ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Lifetime of each signed URL for this job's private outputs, in seconds (60 to 604800). Applies to every read and to the webhook."
+          },
+          "delete_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 3600,
+            "maximum": 315360000,
+            "description": "Delete this job's outputs this many seconds after it finishes. `null` keeps them."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "url",
+              "base64"
+            ],
+            "description": "`base64` adds `base64` (the file's bytes) to each image artifact of up to 20 MB on reads of the job, beside `url`. Images only; not returned over MCP."
+          }
+        }
+      }
+    }
+  },
+  "tts": {
+    "endpoint": "POST /v1/tts-router/generate",
+    "required": [
+      "model"
+    ],
+    "fields": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "sonic-3.6",
+          "sonic-3.5",
+          "sonic-3",
+          "sonic-latest",
+          "sonic-preview",
+          "sonic-2",
+          "sonic-turbo",
+          "eleven-v4",
+          "eleven-v4-turbo",
+          "eleven-v3",
+          "eleven-multilingual-v2",
+          "eleven-turbo-v2.5",
+          "eleven-flash-v2.5",
+          "seed-audio-1.0",
+          "qwen-audio-3.0-tts",
+          "minimax-speech-2.8-hd",
+          "minimax-speech-2.8-turbo",
+          "minimax-speech-2.6-hd",
+          "minimax-speech-02-turbo",
+          "inworld-tts-1.5-max",
+          "gemini-3.8-flash-tts",
+          "gemini-3.8-flash-lite-tts",
+          "gemini-3.1-flash-tts",
+          "gemini-2.5-flash-tts",
+          "gemini-2.5-pro-tts",
+          "seed-speech",
+          "qwen3-tts-voice-clone",
+          "seed-audio-1.5"
+        ],
+        "description": "Required TTS Router catalog model id (pass-through). Not accepted on TTS 1.0."
+      },
+      "transcript_source": {
+        "type": "object",
+        "description": "Reference accepted server-owned script text. Obtain IDs from GET /v1/tts-1.0/source in the same authenticated session; the API resolves text before preview, usage reservation, or dispatch. IDs must be unique, contiguous, and in source order. No client text, paths, hashes, or receipts are accepted.",
+        "required": [
+          "script_revision_id",
+          "sentence_ids"
+        ],
+        "properties": {
+          "script_revision_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "sentence_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        }
+      },
+      "transcript": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20000,
+        "description": "Text to synthesize. Spaces and punctuation count toward usage. Maximum 20000 characters."
+      },
+      "avatar_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Workspace avatar id, from GET /v1/avatar-1.0/avatars. When set, Sume loads the avatar in the caller workspace and uses its TTS voice id — the avatar's voice.status is ready exactly when this selector works. Talking-head / lip-sync Stage P is unchanged — this only selects a voice for sume/tts-1.0."
+      },
+      "avatar_handle": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 31,
+        "pattern": "^@?(?![._])(?!.*[._]$)(?!.*[._]{2})[A-Za-z0-9._]{2,30}$",
+        "description": "Workspace avatar handle (same grammar as Avatar APIs / Image 1.0), from GET /v1/avatar-1.0/avatars. When both avatar_id and avatar_handle are set they must resolve to the same avatar."
+      },
+      "voice": {
+        "type": "object",
+        "description": "Voice selector. Every model but a voice clone takes voice.id (mode id, the default), or the top-level avatar_id / avatar_handle on sonic-* rows. A voice clone model (qwen3-tts-voice-clone) takes mode clone with reference_audio_url and optional reference_text instead.",
+        "required": [],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "id",
+              "clone"
+            ],
+            "description": "id: speak with voice.id. clone: speak in the voice of voice.reference_audio_url, on voice clone models only. Optional; the model decides."
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Voice id to synthesize with. Must be a TTS voice UUID (8-4-4-4-12 hex) or a Voices library id (voi_ + 32 hex), not a voice name from another TTS ecosystem — values of any other shape are rejected synchronously with 400 public_reason=invalid_voice_id before a job is queued or credits are reserved. Copy the id verbatim, or send avatar_id / avatar_handle instead and let Sume resolve the voice. Library ids are resolved to the stored TTS voice before the job is queued."
+          },
+          "reference_audio_url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "Voice clone models only: a public https recording of the voice to clone, 3–15 seconds of one person speaking clearly with no music or noise (a media.sume.com upload works). Each request clones the voice again; Sume stores no voice."
+          },
+          "reference_audio_urls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "Scene audio models only (seed-audio-1.5), with mode clone and consent: 1-6 public https WAV or MP3 recordings, 2-30 seconds each and 180 seconds in all, whose voices speak the lines. Cite them in prompt as @audio1…@audio6, in this order. Recordings of real public figures are refused.",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2048
+            }
+          },
+          "reference_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Voice clone models only: what the recording says, word for word. Optional, but the cloned voice matches better with it; transcribe the recording first (POST /v1/stt-1.0/transcribe) when you do not have it."
+          }
+        }
+      },
+      "confirm_language_mismatch": {
+        "type": "boolean",
+        "description": "Set true only after the user confirms the voice-language mismatch warning. Omit on the initial request. Confirmation does not change the requested voice or language."
+      },
+      "language": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 16,
+        "description": "Language the voice speaks the transcript in (BCP-47 / ISO-639, e.g. ko, ja, en). Set it for every non-English transcript — omitted defaults to English at the provider (Sume infers ko/ja from a Hangul/kana-only transcript as a fallback). Never translate a non-English request into English."
+      },
+      "output_format": {
+        "type": "object",
+        "description": "Audio output format, one of the model's capabilities.output_formats. Defaults to mp3 with sample_rate 44100 and bit_rate 128000; preset rows default to their first listed format.",
+        "required": [],
+        "properties": {
+          "container": {
+            "type": "string",
+            "enum": [
+              "mp3",
+              "wav",
+              "raw",
+              "ogg_opus"
+            ],
+            "description": "Audio container. ogg_opus (48000 Hz only) on rows that list it (seed-audio-1.5)."
+          },
+          "sample_rate": {
+            "type": "integer",
+            "enum": [
+              8000,
+              16000,
+              22050,
+              24000,
+              32000,
+              44100,
+              48000
+            ],
+            "description": "Sample rate in Hz. 32000 is only for rows that list it (the minimax-speech-* rows)."
+          },
+          "bit_rate": {
+            "type": "integer",
+            "enum": [
+              24000,
+              32000,
+              48000,
+              64000,
+              96000,
+              128000,
+              192000
+            ],
+            "description": "MP3 bit rate. Required for mp3 when overriding defaults."
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "pcm_f32le",
+              "pcm_s16le",
+              "pcm_mulaw",
+              "pcm_alaw"
+            ],
+            "description": "PCM encoding for wav/raw containers."
+          }
+        }
+      },
+      "pronunciation_dict_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "Optional pronunciation dictionary id."
+      },
+      "generation_config": {
+        "type": "object",
+        "description": "sonic-* and preset rows: the keys the model lists in capabilities.settings, inside that setting's min / max.",
+        "required": [],
+        "properties": {
+          "volume": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 2,
+            "description": "Volume multiplier in [0.5, 2.0]."
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 2,
+            "description": "Speed multiplier. sonic-* rows take [0.6, 1.5]; preset rows take [0.5, 2.0]."
+          },
+          "pitch": {
+            "type": "integer",
+            "minimum": -12,
+            "maximum": 12,
+            "description": "Preset rows that list pitch: semitones up or down."
+          },
+          "emotion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One of the model's capabilities.settings.emotions."
+          }
+        }
+      },
+      "speed": {
+        "type": "string",
+        "enum": [
+          "slow",
+          "normal",
+          "fast"
+        ],
+        "description": "Deprecated speed enum. Prefer generation_config.speed when available."
+      },
+      "timestamps": {
+        "type": "object",
+        "description": "Optional word-level timing request. When words is true, the completed job result includes monotonic words[] with start/end seconds.",
+        "required": [],
+        "properties": {
+          "words": {
+            "type": "boolean",
+            "description": "When true, return word-level timings as words[] on the completed job result."
+          }
+        }
+      },
+      "segmentation": {
+        "type": "object",
+        "description": "Optional sentence segmentation. Requires timestamps.words: true. Returns gapless segments[] (segment[i].end == segment[i+1].start) with the +70ms post-word boundary rule by default. emit_audio slices require wav/raw containers.",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sentence"
+            ],
+            "description": "Segmentation mode. Only \"sentence\" is supported in v1."
+          },
+          "boundary_lead_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "default": 70,
+            "description": "Milliseconds after the last word of a sentence before the cut. The next segment absorbs the pause. Default 70."
+          },
+          "emit_audio": {
+            "type": "boolean",
+            "default": true,
+            "description": "When true and output_format.container is wav/raw, each segment includes a sample-exact audio_url. For mp3, timings are returned without segment audio_url."
+          }
+        }
+      },
+      "metadata": {
+        "type": "object",
+        "description": "Optional caller metadata stored with the Sume job request. It is not sent to the provider."
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "async",
+          "sync",
+          "subscribe",
+          "webhook"
+        ],
+        "description": "How the client learns the outcome. Every mode returns the job id in the first response. async (the default) returns immediately with polling URLs. sync and subscribe are aliases for the same bounded wait: they block for at most wait_timeout_seconds (max 30) when waiter capacity is available, and are not a long-lived subscription, an event stream, or a progress feed. webhook returns immediately and stores a callback for terminal delivery only. Prefer async or webhook for new integrations; for waits longer than 30 seconds, submit with async and poll status_url from the client. Note that `subscribe` here is unrelated to the SDK's subscribeFormatRun (a client-side poll loop) and to a run's communication.mode, whose only values are async and webhook."
+      },
+      "webhook_url": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 2048,
+        "description": "Public HTTPS callback URL. Localhost, private-network, and non-HTTPS URLs are rejected. Sume stores this URL for terminal job callback delivery when completion delivery is enabled. Delivery is terminal-only (job.completed, job.failed, job.canceled); there are no progress or partial callbacks, so keep status_url polling available as a backup. Sending this without an explicit mode selects mode webhook."
+      },
+      "wait_timeout_seconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 30,
+        "description": "Blocking wait budget for mode sync or subscribe, in seconds, clamped to 0-30. This bounds how long the HTTP request blocks, not how long the job may take: video, avatar-video, and face-swap jobs routinely outlast it. If no terminal update occurs before the timeout, or the API process has no available waiter capacity, the response is still 2xx and returns the current queued or processing job state with polling URLs. Continue with status_url and honor next_poll_after_seconds; do not submit a second paid job for the same intent."
+      },
+      "project_id": {
+        "type": "string",
+        "maxLength": 200,
+        "description": "Optional. A project in this workspace (the Studio project's id) to file the job in, as if it were made inside that project in Studio. The job then shows under that project in Studio and in Usage. An unknown, archived or other-workspace project returns 404 project_not_found before anything is charged."
+      },
+      "media": {
+        "type": "object",
+        "description": "Optional. Who can open this job's outputs and for how long Sume keeps them, overriding the workspace's media settings (`GET /v1/workspaces/{workspace_id}/media-settings`). A workspace Sume locked for an enterprise account accepts only stricter values (`409 media_settings_locked`). A private media URL sent as input must carry a valid, unexpired signature (`400 private_media_link_invalid`).",
+        "required": [],
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public_by_link",
+              "private"
+            ],
+            "description": "`public_by_link`: anyone who has an output's URL can open it, with no expiry. `private`: outputs are stored privately and every read returns a fresh signed URL that expires."
+          },
+          "url_ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Lifetime of each signed URL for this job's private outputs, in seconds (60 to 604800). Applies to every read and to the webhook."
+          },
+          "delete_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 3600,
+            "maximum": 315360000,
+            "description": "Delete this job's outputs this many seconds after it finishes. `null` keeps them."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "url",
+              "base64"
+            ],
+            "description": "`base64` adds `base64` (the file's bytes) to each image artifact of up to 20 MB on reads of the job, beside `url`. Images only; not returned over MCP."
+          }
+        }
+      },
+      "consent": {
+        "type": "object",
+        "description": "Required on voice clone models, refused on the others: { \"attested\": true, \"subject\": \"voice\", \"version\", \"attested_at\" }, the caller's attestation that the person whose voice is in voice.reference_audio_url is the caller or gave permission to clone it. Stored with the job request. Missing, or any field missing or different: 400 consent_required.",
+        "required": [],
+        "properties": {
+          "attested": {
+            "type": "boolean",
+            "description": "Must be true."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Must be \"voice\"."
+          },
+          "version": {
+            "type": "string",
+            "description": "Version of the consent text the person agreed to, 1–64 characters, for example studio-consent-2026-10-12."
+          },
+          "attested_at": {
+            "type": "string",
+            "description": "When the person attested: ISO 8601 date-time with a time zone, for example 2026-11-16T09:00:00.000Z."
+          }
+        }
+      },
+      "voice_settings": {
+        "type": "object",
+        "description": "ElevenLabs rows only, and only the keys the model lists in its catalog settings.",
+        "required": [],
+        "properties": {
+          "stability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Lower is more expressive (creative), higher more consistent (robust). Default 0.5."
+          },
+          "similarity_boost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How closely to match the voice. Default 0.75."
+          },
+          "style": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Style exaggeration. Default 0."
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.7,
+            "maximum": 1.2,
+            "description": "Speaking rate. Default 1."
+          }
+        }
+      },
+      "prompt": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 5000,
+        "description": "Scene audio models only (seed-audio-1.5): the scene to make. The voice and delivery, sound effects, music and where they fall on a timeline ([0.0s:1.5s] a door creaks open). Any line spoken in it must be written in full in quotes; transcript, when also sent, is spoken after it, quoted for you. May be sent without transcript (music, ambience, a scripted scene)."
+      },
+      "duration_seconds": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 360,
+        "description": "Scene audio models only (seed-audio-1.5): the longest the audio may run, in seconds; it can come out shorter. Charged per second of this value with a 10-second minimum. Left out: the transcript at 8 characters a second plus 2 seconds (at least 10), or 30 for a prompt alone."
+      },
+      "image_url": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 2048,
+        "description": "Scene audio models only (seed-audio-1.5): one public https reference image (300-6000 px a side, width/height 0.4-2.5, under 10 MB). The voices and sounds fit the people and place in it. Not with reference voices."
+      },
+      "apply_text_normalization": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "on",
+          "off"
+        ],
+        "description": "ElevenLabs rows and the minimax-speech-* rows: whether numbers and abbreviations are spelled out. Default auto (MiniMax reads auto as off)."
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4294967295,
+        "description": "ElevenLabs v4 rows only: best-effort reproducibility; identical audio is not guaranteed."
+      }
+    }
+  },
+  "music": {
+    "endpoint": "POST /v1/music-router/generate",
+    "required": [
+      "prompt"
+    ],
+    "fields": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "sume/music-auto",
+          "lyria-3.5",
+          "lyria-3-pro",
+          "elevenlabs-music-2.5",
+          "minimax-music-2.6",
+          "lyria-2",
+          "stable-audio-2.5",
+          "ace-step"
+        ],
+        "description": "Optional Music Router catalog model id. Default `sume/music-auto` (Sume picks the engine). Not accepted on Music 1.0."
+      },
+      "prompt": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 5000,
+        "description": "What the track is: genre, mood, tempo, instruments, arc. Up to the row's capabilities.max_prompt_characters, with the lyrics, vocal, language and length notes Sume writes into it on models that take them through the prompt."
+      },
+      "negative_prompt": {
+        "type": "string",
+        "default": "",
+        "description": "Not supported by Music 1.0 / Lyria 3. Omit the field or send an empty string. Non-empty values are rejected with public_reason=negative_prompt_unsupported. Put exclusions (no vocals, no spoken word, etc.) into the positive prompt instead."
+      },
+      "image_url": {
+        "type": "string",
+        "format": "uri",
+        "description": "A public https picture the track is written for, on models with capabilities.image_conditioning. Null clears it."
+      },
+      "metadata": {
+        "type": "object",
+        "description": "Optional caller metadata stored with the Sume job request. It is not sent to the provider."
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "async",
+          "sync",
+          "subscribe",
+          "webhook"
+        ],
+        "description": "How the client learns the outcome. Every mode returns the job id in the first response. async (the default) returns immediately with polling URLs. sync and subscribe are aliases for the same bounded wait: they block for at most wait_timeout_seconds (max 30) when waiter capacity is available, and are not a long-lived subscription, an event stream, or a progress feed. webhook returns immediately and stores a callback for terminal delivery only. Prefer async or webhook for new integrations; for waits longer than 30 seconds, submit with async and poll status_url from the client. Note that `subscribe` here is unrelated to the SDK's subscribeFormatRun (a client-side poll loop) and to a run's communication.mode, whose only values are async and webhook."
+      },
+      "webhook_url": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 2048,
+        "description": "Public HTTPS callback URL. Localhost, private-network, and non-HTTPS URLs are rejected. Sume stores this URL for terminal job callback delivery when completion delivery is enabled. Delivery is terminal-only (job.completed, job.failed, job.canceled); there are no progress or partial callbacks, so keep status_url polling available as a backup. Sending this without an explicit mode selects mode webhook."
+      },
+      "wait_timeout_seconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 30,
+        "description": "Blocking wait budget for mode sync or subscribe, in seconds, clamped to 0-30. This bounds how long the HTTP request blocks, not how long the job may take: video, avatar-video, and face-swap jobs routinely outlast it. If no terminal update occurs before the timeout, or the API process has no available waiter capacity, the response is still 2xx and returns the current queued or processing job state with polling URLs. Continue with status_url and honor next_poll_after_seconds; do not submit a second paid job for the same intent."
+      },
+      "project_id": {
+        "type": "string",
+        "maxLength": 200,
+        "description": "Optional. A project in this workspace (the Studio project's id) to file the job in, as if it were made inside that project in Studio. The job then shows under that project in Studio and in Usage. An unknown, archived or other-workspace project returns 404 project_not_found before anything is charged."
+      },
+      "media": {
+        "type": "object",
+        "description": "Optional. Who can open this job's outputs and for how long Sume keeps them, overriding the workspace's media settings (`GET /v1/workspaces/{workspace_id}/media-settings`). A workspace Sume locked for an enterprise account accepts only stricter values (`409 media_settings_locked`). A private media URL sent as input must carry a valid, unexpired signature (`400 private_media_link_invalid`).",
+        "required": [],
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public_by_link",
+              "private"
+            ],
+            "description": "`public_by_link`: anyone who has an output's URL can open it, with no expiry. `private`: outputs are stored privately and every read returns a fresh signed URL that expires."
+          },
+          "url_ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Lifetime of each signed URL for this job's private outputs, in seconds (60 to 604800). Applies to every read and to the webhook."
+          },
+          "delete_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 3600,
+            "maximum": 315360000,
+            "description": "Delete this job's outputs this many seconds after it finishes. `null` keeps them."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "url",
+              "base64"
+            ],
+            "description": "`base64` adds `base64` (the file's bytes) to each image artifact of up to 20 MB on reads of the job, beside `url`. Images only; not returned over MCP."
+          }
+        }
+      },
+      "folder_id": {
+        "type": "string",
+        "maxLength": 200,
+        "description": "Optional, with `project_id`. A folder in that project (`GET /v1/projects/{project_id}/folders`) to put the job in as well. An unknown or deleted folder returns 404 folder_not_found before anything is charged."
+      },
+      "lyrics": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 5000,
+        "description": "Words to sing, on models with capabilities.lyrics, up to capabilities.lyrics_max_characters. Section tags such as [Verse] and [Chorus] help. Left out, models that sing write their own."
+      },
+      "instrumental": {
+        "type": "boolean",
+        "description": "true: a track with no vocals, on models with capabilities.vocals (the others make instrumentals only). Refused with lyrics, vocal_gender or language."
+      },
+      "duration_seconds": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 600,
+        "description": "Length in whole seconds, within the row's capabilities.duration_seconds (its default when omitted). exact true: the track runs that long, and rows priced by length bill it; exact false: a length the model aims for. Refused on rows without it, which set their own length."
+      },
+      "vocal_gender": {
+        "type": "string",
+        "enum": [
+          "female",
+          "male"
+        ],
+        "description": "The lead vocal, on models with capabilities.vocal_gender."
+      },
+      "language": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 16,
+        "description": "The language the vocals are sung in: one of the row's capabilities.languages (ISO 639-1, for example ko)."
+      },
+      "reference_audio_url": {
+        "type": "string",
+        "format": "uri",
+        "description": "A public https track to follow, on models with capabilities.reference_audio (none today; refused on every model)."
+      },
+      "output_format": {
+        "type": "string",
+        "enum": [
+          "mp3",
+          "wav"
+        ],
+        "description": "One of the row's capabilities.output_formats; the first when omitted."
+      },
+      "consent": {
+        "type": "object",
+        "description": "Only with reference_audio_url, and required when the reference has a voice in it: { \"attested\": true, \"subject\": \"voice\", \"version\", \"attested_at\" }, the caller's attestation that the person whose voice is in the track is the caller or gave permission. Stored with the job request.",
+        "required": [],
+        "properties": {
+          "attested": {
+            "type": "boolean",
+            "description": "Must be true."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Must be \"voice\"."
+          },
+          "version": {
+            "type": "string",
+            "description": "Version of the consent text the person agreed to, 1–64 characters."
+          },
+          "attested_at": {
+            "type": "string",
+            "description": "When the person attested: ISO 8601 date-time with a time zone."
+          }
+        }
+      }
+    }
+  },
+  "remix": {
+    "endpoint": "POST /v1/sume/remix/motion-transfer/v1.0",
+    "required": [
+      "video_url"
+    ],
+    "fields": {
+      "video_url": {
+        "type": "string",
+        "format": "uri",
+        "description": "The source video, a public HTTPS URL, 4–15 s and at most 200 MiB. Its sound is kept on the output."
+      },
+      "image_urls": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 8,
+        "description": "1 to 8 public HTTPS image URLs, in order: the people, objects or look to use. The prompt can say which subject each image takes.",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "reference_image_urls": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 8,
+        "deprecated": true,
+        "description": "The older name of `image_urls`. Send one of the two.",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "prompt": {
+        "type": "string",
+        "maxLength": 10000,
+        "description": "Optional, any language. Say which subject of the source each image takes; a subject you do not name is matched by its position from the left."
+      },
+      "resolution": {
+        "type": "string",
+        "enum": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "default": "720p",
+        "description": "Output resolution. The aspect ratio follows the source."
+      },
+      "duration": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 15,
+        "description": "Optional: the source video's length in seconds, rounded up. Leave it out and the API reads it from the MP4 or MOV header. The output follows the source's length; the job bills by it."
+      },
+      "media": {
+        "type": "object",
+        "description": "Optional. Who can open this job's outputs and for how long Sume keeps them, overriding the workspace's media settings (`GET /v1/workspaces/{workspace_id}/media-settings`). A workspace Sume locked for an enterprise account accepts only stricter values (`409 media_settings_locked`). A private media URL sent as input must carry a valid, unexpired signature (`400 private_media_link_invalid`).",
+        "required": [],
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public_by_link",
+              "private"
+            ],
+            "description": "`public_by_link`: anyone who has an output's URL can open it, with no expiry. `private`: outputs are stored privately and every read returns a fresh signed URL that expires."
+          },
+          "url_ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Lifetime of each signed URL for this job's private outputs, in seconds (60 to 604800). Applies to every read and to the webhook."
+          },
+          "delete_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 3600,
+            "maximum": 315360000,
+            "description": "Delete this job's outputs this many seconds after it finishes. `null` keeps them."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "url",
+              "base64"
+            ],
+            "description": "`base64` adds `base64` (the file's bytes) to each image artifact of up to 20 MB on reads of the job, beside `url`. Images only; not returned over MCP."
+          }
+        }
+      }
+    }
+  },
+  "remix-restyle": {
+    "endpoint": "POST /v1/sume/remix/restyle/v1.0",
+    "required": [
+      "video_url",
+      "preset_id"
+    ],
+    "fields": {
+      "video_url": {
+        "type": "string",
+        "format": "uri",
+        "description": "The source video, a public HTTPS URL, 4–15 s and at most 200 MiB. Its sound is kept on the output."
+      },
+      "image_urls": {
+        "type": "array",
+        "minItems": 0,
+        "maxItems": 0,
+        "description": "Not taken: the style's plate and the source's first frame are the reference images. Leave it out or send [].",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "reference_image_urls": {
+        "type": "array",
+        "minItems": 0,
+        "maxItems": 0,
+        "deprecated": true,
+        "description": "The older name of `image_urls`. Send one of the two.",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "prompt": {
+        "type": "string",
+        "maxLength": 10000,
+        "description": "Optional, any language: added after the style's own prompt."
+      },
+      "resolution": {
+        "type": "string",
+        "enum": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "default": "720p",
+        "description": "Output resolution. The aspect ratio follows the source."
+      },
+      "duration": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 15,
+        "description": "Optional: the source video's length in seconds, rounded up. Leave it out and the API reads it from the MP4 or MOV header. The output follows the source's length; the job bills by it."
+      },
+      "media": {
+        "type": "object",
+        "description": "Optional. Who can open this job's outputs and for how long Sume keeps them, overriding the workspace's media settings (`GET /v1/workspaces/{workspace_id}/media-settings`). A workspace Sume locked for an enterprise account accepts only stricter values (`409 media_settings_locked`). A private media URL sent as input must carry a valid, unexpired signature (`400 private_media_link_invalid`).",
+        "required": [],
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public_by_link",
+              "private"
+            ],
+            "description": "`public_by_link`: anyone who has an output's URL can open it, with no expiry. `private`: outputs are stored privately and every read returns a fresh signed URL that expires."
+          },
+          "url_ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Lifetime of each signed URL for this job's private outputs, in seconds (60 to 604800). Applies to every read and to the webhook."
+          },
+          "delete_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 3600,
+            "maximum": 315360000,
+            "description": "Delete this job's outputs this many seconds after it finishes. `null` keeps them."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "url",
+              "base64"
+            ],
+            "description": "`base64` adds `base64` (the file's bytes) to each image artifact of up to 20 MB on reads of the job, beside `url`. Images only; not returned over MCP."
+          }
+        }
+      },
+      "preset_id": {
+        "type": "string",
+        "enum": [
+          "cel-shaded-cg-anime",
+          "chunky-textured-low-poly",
+          "comic-3d",
+          "expressive-2d-animation",
+          "expressive-gouache-fashion",
+          "felt-puppet-stop-motion",
+          "graphic-cel",
+          "grotesque-street-cgi",
+          "hand-painted-cel-animation",
+          "knitted-yarn-world",
+          "neon-graphic-cinematic-3d",
+          "nighttime-anime-pixel-art",
+          "outline-free-cel",
+          "painterly-cinematic-3d",
+          "painterly-sculpted-animation",
+          "retro-game-3d",
+          "rounded-toy-cgi",
+          "sculptural-3d-fashion",
+          "textured-gouache-character-illustration",
+          "warm-painterly-3d-animation"
+        ],
+        "description": "One style from `GET /v1/sume/remix/restyle/v1.0/presets`. The source's first frame is redrawn in that style, with the prompt, and the edit restyles a depth video of the source from that frame and the style's plate."
+      }
+    }
+  },
+  "director": {
+    "endpoint": "POST /v1/sume/director-studio/1.0",
+    "required": [
+      "prompt"
+    ],
+    "fields": {
+      "prompt": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60000,
+        "description": "What happens, in any language. Director Studio 1.0 plans the shots, the look and the sound from it. References are named <<<image_n>>>, <<<video_n>>> and <<<audio_n>>>; every name must match an attached file."
+      },
+      "duration": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 30,
+        "default": 5,
+        "description": "Length in seconds, 4–30. The job bills by it."
+      },
+      "aspect_ratio": {
+        "type": "string",
+        "enum": [
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16",
+          "21:9"
+        ],
+        "default": "16:9"
+      },
+      "resolution": {
+        "type": "string",
+        "enum": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "default": "720p",
+        "description": "Output resolution. Each has its own price per output second; `?dry_run=true` returns the price of the request."
+      },
+      "generate_audio": {
+        "type": "boolean",
+        "default": true,
+        "description": "Sound on (the location's ambience and foley) or off."
+      },
+      "genre": {
+        "type": "string",
+        "enum": [
+          "epic",
+          "drama",
+          "noir",
+          "comedy",
+          "horror",
+          "action"
+        ],
+        "description": "Optional film genre: shapes framing, mood and sound."
+      },
+      "era": {
+        "type": "string",
+        "enum": [
+          "1960s",
+          "1980s",
+          "1990s",
+          "2000s",
+          "2020s"
+        ],
+        "description": "Optional era: a period film look, wardrobe and props."
+      },
+      "pacing": {
+        "type": "string",
+        "enum": [
+          "chaotic",
+          "dynamic",
+          "calm",
+          "single-shot"
+        ],
+        "description": "Optional tempo: how many shots and how fast they cut."
+      },
+      "light": {
+        "type": "string",
+        "enum": [
+          "silhouette",
+          "practicals",
+          "window",
+          "overhead-fall",
+          "contre-jour",
+          "soft-cross"
+        ],
+        "description": "Optional lighting."
+      },
+      "camera_model": {
+        "type": "string",
+        "enum": [
+          "modern",
+          "35mm-film",
+          "8mm-film",
+          "dv-camcorder"
+        ],
+        "description": "Optional camera body: digital, 35 mm or 8 mm film, or a DV camcorder."
+      },
+      "camera_lens": {
+        "type": "string",
+        "enum": [
+          "clean-sharp",
+          "anamorphic",
+          "vintage-anamorphic",
+          "warm-vintage",
+          "halation-vintage"
+        ],
+        "description": "Optional lens character."
+      },
+      "camera_aperture": {
+        "type": "string",
+        "enum": [
+          "f14-wide-open",
+          "f4-moderate",
+          "f11-deep-focus"
+        ],
+        "description": "Optional depth of field."
+      },
+      "camera_movement": {
+        "type": "string",
+        "enum": [
+          "snorricam",
+          "robot-arm",
+          "tilt-up",
+          "rack-focus",
+          "tilt-down",
+          "pov",
+          "pan-left",
+          "crane-up",
+          "pan-right",
+          "crane-down",
+          "side-tracking",
+          "pedestal-up",
+          "pedestal-down",
+          "handheld",
+          "tracking",
+          "drone-orbit",
+          "dolly-zoom",
+          "aerial-pullback",
+          "static-shot",
+          "bullet-time",
+          "whip-pan",
+          "slow-zoom-in",
+          "arc-left",
+          "slow-zoom-out",
+          "arc-right",
+          "truck-right",
+          "dolly-in",
+          "truck-left",
+          "dolly-out",
+          "slider-right",
+          "crush-zoom",
+          "slider-left",
+          "helicopter-shot"
+        ],
+        "description": "Optional camera move, performed in the shot that carries it."
+      },
+      "color_palette": {
+        "type": "string",
+        "enum": [
+          "static-noon",
+          "twilight-fable",
+          "back-row-kissing-seats",
+          "on-the-other-side-of-the-porthole",
+          "the-emerald-ambush",
+          "highway-standoff",
+          "the-faded-fresco",
+          "oil-ochre",
+          "the-mountain-convent",
+          "ghost-in-the-code",
+          "pink-velvet",
+          "two-days-to-the-horizon",
+          "industrial-fog",
+          "stairs-go-up",
+          "field-post",
+          "home-is-the-next-gas-station",
+          "glossy-flesh",
+          "the-crimson-ballet",
+          "neon-rain-at-midnight",
+          "the-morning-after-rain",
+          "the-iron-borough",
+          "the-ground",
+          "the-investigation",
+          "turquoise-mirage",
+          "a-dream-in-color",
+          "breakfast-on-schedule",
+          "favela-gold",
+          "a-hotel-for-one",
+          "after-dark",
+          "crimson-vigi",
+          "the-neighbors-saw-everything",
+          "the-grey-channel",
+          "mirage-at-noon",
+          "bubblegum-boulevard",
+          "yellow-room",
+          "the-earth-keeps-things-reluctantly",
+          "tropic-fever-dream",
+          "bioluminescent-night",
+          "dont-turn-it-off-im-watching",
+          "the-silk-curtain-falls",
+          "the-butterfly",
+          "playtime",
+          "wallpaper-romance",
+          "overtime",
+          "the-way-home-is-longer",
+          "everyone-speaks-in-whispers",
+          "runaway-summer",
+          "amber-wasteland",
+          "the-circus",
+          "gasoline-sunset"
+        ],
+        "description": "Optional colour palette."
+      },
+      "image_urls": {
+        "type": "array",
+        "maxItems": 30,
+        "description": "Up to 30 public HTTPS image URLs: people, places, objects or a look to use. Name them in the prompt as <<<image_1>>>, <<<image_2>>>…",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "video_urls": {
+        "type": "array",
+        "maxItems": 10,
+        "description": "Up to 10 public HTTPS reference clips, named <<<video_1>>>… in the prompt.",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "audio_urls": {
+        "type": "array",
+        "maxItems": 10,
+        "description": "Up to 10 public HTTPS audio files, named <<<audio_1>>>… in the prompt.",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "media": {
+        "type": "object",
+        "description": "Optional. Who can open this job's outputs and for how long Sume keeps them, overriding the workspace's media settings (`GET /v1/workspaces/{workspace_id}/media-settings`). A workspace Sume locked for an enterprise account accepts only stricter values (`409 media_settings_locked`). A private media URL sent as input must carry a valid, unexpired signature (`400 private_media_link_invalid`).",
+        "required": [],
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public_by_link",
+              "private"
+            ],
+            "description": "`public_by_link`: anyone who has an output's URL can open it, with no expiry. `private`: outputs are stored privately and every read returns a fresh signed URL that expires."
+          },
+          "url_ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Lifetime of each signed URL for this job's private outputs, in seconds (60 to 604800). Applies to every read and to the webhook."
+          },
+          "delete_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 3600,
+            "maximum": 315360000,
+            "description": "Delete this job's outputs this many seconds after it finishes. `null` keeps them."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "url",
+              "base64"
+            ],
+            "description": "`base64` adds `base64` (the file's bytes) to each image artifact of up to 20 MB on reads of the job, beside `url`. Images only; not returned over MCP."
+          }
         }
       }
     }

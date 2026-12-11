@@ -14,6 +14,7 @@ import { renderInputs, schema, vendoredRouter } from "./commands/schema.ts";
 import { update } from "./commands/update.ts";
 import { upload } from "./commands/upload.ts";
 import { version, versionInfo } from "./commands/version.ts";
+import { voices } from "./commands/voices.ts";
 import { createContext } from "./context.ts";
 import { type CommandSpec, findSubcommand, type Parsed, parse } from "./lib/args.ts";
 import { DEFAULT_BASE_URL, DOCS_URL, INSTALL, KEYS_URL, resolveSettings, WRONG_BASE_URL } from "./lib/config.ts";
@@ -95,16 +96,17 @@ const help: CommandSpec = {
 
 export const root: CommandSpec = {
   name: "sume",
-  summary: "images and video from your terminal, on the Sume API",
+  summary: "images, video, audio and 3D from your terminal, on the Sume API",
   description:
-    "Run any Sume API model, wait for the job, and get the file. Prices are in dollars and shown before you spend. " +
-    "Every command takes --json for scripts and agents.",
+    "Run any Sume API model (image, video, lip-sync, captions, 3D, TTS and music), wait for the job, and save the file. " +
+    "Prices are in dollars and shown before you spend. Every command takes --json for scripts and agents.",
   flags: GLOBAL_FLAGS,
   commands: [
     run,
     estimate,
     upload,
     models,
+    voices,
     catalog,
     schema,
     jobs,

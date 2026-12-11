@@ -100,9 +100,9 @@ export async function uploadFromUrl(
   }
   const pathname = new URL(res.url || url).pathname;
   const header = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
-  const contentType = header && /^(image|video|audio)\//u.test(header) ? header : contentTypeFor(pathname);
+  const contentType = header && /^(image|video|audio|model)\//u.test(header) ? header : contentTypeFor(pathname);
   if (!contentType) {
-    throw new CliError(`${url} is not an image, a video or audio (content type ${header ?? "unknown"}).`, {
+    throw new CliError(`${url} is not an image, video, audio or 3D file (content type ${header ?? "unknown"}).`, {
       exitCode: ExitCode.Usage,
       code: "unknown_media_type",
     });

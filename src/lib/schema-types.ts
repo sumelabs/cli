@@ -1,6 +1,6 @@
 /** The shape `scripts/sync-schema.mjs` writes: a compact JSON Schema per field. */
 export interface FieldSchema {
-  readonly type?: string;
+  readonly type?: string | readonly string[];
   readonly format?: string;
   readonly enum?: readonly (string | number | boolean)[];
   readonly minimum?: number;
@@ -22,5 +22,6 @@ export interface FieldSchema {
 export interface RouterSchema {
   readonly endpoint: string;
   readonly required: readonly string[];
+  readonly additionalProperties?: boolean;
   readonly fields: Readonly<Record<string, FieldSchema>>;
 }

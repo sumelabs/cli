@@ -4,6 +4,17 @@ import { closest } from "./args.ts";
 import { UsageError } from "./errors.ts";
 import type { FieldSchema, RouterSchema } from "./schema-types.ts";
 
+export const ALL_ROUTERS = [
+  "image",
+  "video",
+  "3d",
+  "tts",
+  "music",
+  "remix",
+  "remix-restyle",
+  "director",
+] as const satisfies readonly Router[];
+
 export function routerSchema(router: Router): RouterSchema {
   return ROUTER_SCHEMAS[router];
 }
@@ -11,6 +22,7 @@ export function routerSchema(router: Router): RouterSchema {
 /** The named flag that fills each request field; every other field is `--<field>` (or `--set`). */
 export const FIELD_FLAGS: Readonly<Record<string, string>> = {
   prompt: "[prompt], -p",
+  transcript: "[prompt], --transcript",
   image_urls: "-i, --image",
   input_urls: "-i, --image",
   image_url: "-i, --image",
@@ -18,10 +30,18 @@ export const FIELD_FLAGS: Readonly<Record<string, string>> = {
   end_image_url: "--end-image",
   last_frame_url: "--end-image",
   video_url: "--video",
+  video_urls: "--video, --ref-video",
   audio_url: "--audio",
+  audio_urls: "--audio, --ref-audio",
+  file_url: "--file",
+  voice: "--voice",
+  language: "--language",
+  lyrics: "--lyrics",
+  instrumental: "--instrumental",
   reference_image_urls: "--ref-image",
   reference_video_urls: "--ref-video",
   reference_audio_urls: "--ref-audio",
+  reference_audio_url: "--audio",
   mask_url: "--mask",
   mask_image_url: "--mask",
   aspect_ratio: "-a, --aspect-ratio",
@@ -43,10 +63,18 @@ export const FIELD_FLAGS: Readonly<Record<string, string>> = {
 /** Fields the CLI sets itself; `--set` on them would only confuse things. */
 const CLI_OWNED = new Set(["model", "mode", "wait_timeout_seconds"]);
 
+function fieldTypes(field: FieldSchema): readonly string[] {
+  if (field.oneOf) return field.oneOf.flatMap(fieldTypes);
+  if (typeof field.type === "string") return [field.type];
+  return field.type ?? [];
+}
+
 export function fieldType(field: FieldSchema): string {
   if (field.oneOf) return field.oneOf.map(fieldType).join(" | ");
   if (field.enum) return field.enum.length <= 6 ? field.enum.join("|") : `${field.enum.slice(0, 5).join("|")}|…`;
-  if (field.type === "array") {
+  if (Array.isArray(field.type)) return field.type.join(" | ");
+  const type = typeof field.type === "string" ? field.type : undefined;
+  if (type === "array") {
     const item = field.items ? fieldType(field.items) : "any";
     const range =
       field.minItems !== undefined || field.maxItems !== undefined
@@ -54,14 +82,11 @@ export function fieldType(field: FieldSchema): string {
         : "";
     return `${item.includes("|") ? `(${item})` : item}[]${range}`;
   }
-  if (field.type === "string" && field.format === "uri") return "url";
-  if (
-    (field.type === "integer" || field.type === "number") &&
-    (field.minimum !== undefined || field.maximum !== undefined)
-  ) {
-    return `${field.type} ${field.minimum ?? "…"}–${field.maximum ?? "…"}`;
+  if (type === "string" && field.format === "uri") return "url";
+  if ((type === "integer" || type === "number") && (field.minimum !== undefined || field.maximum !== undefined)) {
+    return `${type} ${field.minimum ?? "…"}–${field.maximum ?? "…"}`;
   }
-  return field.type ?? "any";
+  return type ?? "any";
 }
 
 /**
@@ -76,8 +101,11 @@ export function typedValue(
   guess: (raw: string) => unknown,
 ): unknown {
   if (!field) return guess(raw);
-  const types = field.oneOf ? field.oneOf.map((f) => f.type) : [field.type];
+  const allTypes = fieldTypes(field);
+  const nullable = allTypes.includes("null");
+  const types = allTypes.filter((t) => t !== "null");
   const trimmed = raw.trim();
+  if (nullable && trimmed === "null") return null;
   if (types.includes("string") && !types.some((t) => t === "object" || t === "array")) return raw;
   if (types.length === 1 && (types[0] === "integer" || types[0] === "number")) {
     const value = Number(trimmed);
@@ -116,6 +144,7 @@ export function isCliOwned(key: string): boolean {
  */
 export function unknownFields(router: Router, body: Record<string, unknown>): string[] {
   const schema = routerSchema(router);
+  if (schema.additionalProperties === true) return [];
   const names = Object.keys(schema.fields);
   const notes: string[] = [];
   for (const [key, value] of Object.entries(body)) {

@@ -68,6 +68,7 @@ export function extensionFor(contentType: string | undefined, url?: string, kind
   if (kind === "image") return ".png";
   if (kind === "video") return ".mp4";
   if (kind === "audio") return ".mp3";
+  if (kind === "model") return ".glb";
   return ".bin";
 }
 

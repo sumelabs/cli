@@ -1,7 +1,7 @@
 <h1 align="center">sume</h1>
 
 <p align="center">
-  Images and video from your terminal, on the <a href="https://www.sume.com">Sume API</a>.
+  Images, video, audio and 3D from your terminal, on the <a href="https://www.sume.com">Sume API</a>.
 </p>
 
 <p align="center">
@@ -16,10 +16,10 @@
   <br><sub>A real session against the API, played at 1.5×.</sub>
 </p>
 
-`sume` runs any model on the [Sume API](https://www.sume.com) from one command. It covers image, video, lip-sync and captions. It shows the price in dollars before you spend, submits the job, waits for it, and saves the file next to you. The same command works for a person at a terminal and for a script or an AI agent: add `--json` and every command prints one JSON document.
+`sume` runs any model on the [Sume API](https://www.sume.com) from one command. It covers image, video, audio (TTS & music), 3D, lip-sync and captions. It shows the price in dollars before you spend, submits the job, waits for it, and saves the file next to you. The same command works for a person at a terminal and for a script or an AI agent: add `--json` and every command prints one JSON document.
 
-- **Prompt to file in one command.** `sume run <model> "<prompt>"` submits, polls and downloads.
-- **Every Sume API model behind one key.** Images, video, lip-sync and captions, with prices from `sume models`.
+- **Prompt to file in one command.** `sume run <model> "<prompt>"` (or `sume generate` / `sume gen`) submits, polls and downloads.
+- **Every Sume API model behind one key.** Images, video, TTS, music, 3D, lip-sync and captions, with prices from `sume models` and voices from `sume voices`.
 - **Know the price first.** `sume estimate` is free and needs no key. `--max-usd` refuses anything over budget.
 - **Local files just work.** Pass `--image ./photo.png`; it is uploaded for you.
 - **Safe to retry.** Submits carry an idempotency key, the CLI's own retries reuse it, and an error after a submit names the key or the job, so a retry never pays twice.
@@ -146,15 +146,16 @@ Try it
 
 | Command | What it does |
 |---|---|
-| [`run`](#run) | Generate an image or a video and save it |
-| [`estimate`](#estimate) | Price a request in dollars, free, with no key |
+| [`run`](#run) | Generate an image, video, audio or 3D asset and save it (`generate`, `gen`) |
+| [`estimate`](#estimate) | Price a request in dollars, free |
 | [`upload`](#upload) | Upload local files, or copy URLs, to Sume storage |
-| [`models`](#models) | List models and prices, or show one |
+| [`models`](#models) | List models and prices (`--image`, `--video`, `--audio`, `--tts`, `--music`, `--3d`), or show one |
+| [`voices`](#models) | List voices for text-to-speech models (`--family`, `--model`, `--language`) |
 | [`schema`](#schema) | Every input a model takes: type, limits, choices, flag |
 | [`jobs`](#jobs) | List, wait for, inspect, follow and cancel jobs |
 | [`balance`](#account) | What the workspace can spend, in dollars and credits |
-| [`usage`](#account) | What recent jobs cost (`usage list`; `usage get` works too) |
-| [`account`](#account) | The workspace and key in use (`account get`, or `me`) |
+| [`usage`](#account) | What recent jobs cost (`usage`, `usage list`, `usage get`) |
+| [`account`](#account) | The workspace and key in use (`account`, `account status`, `me`, `whoami`) |
 | [`workspaces`](#login) | List your workspaces, and switch the one a sign-in works in |
 | [`login`](#login) | Sign in with Sume (browser or `--device` code), or save an API key |
 | [`logout`](#login) | Revoke the sign-in and forget the saved key |
@@ -186,6 +187,19 @@ sume run seedance-2-mini "a paper boat drifting down a rain gutter" -d 4 -r 480p
 # Lip-sync a clip to speech
 sume run veed-lipsync --video talk.mp4 --audio line.wav -d 6
 
+# Text-to-speech (find voices with `sume voices`)
+sume run sonic-3 "Hello from Sume." --voice <voice-id> -o hello.mp3
+
+# Music generation
+sume run lyria-3.5 "warm lo-fi Rhodes beat" -d 30 --instrumental -o beat.mp3
+
+# 3D mesh generation & tools
+sume run tripo-3d-3.1 "a low-poly ceramic teapot" -o teapot.glb
+sume run tripo-3d-animate --file ./teapot.glb -o animated.glb
+
+# Video Remix (maps -i to image_urls and targets /v1/sume/remix/*/v1.0)
+sume run sume-remix-object-swap "swap the mug for a brass lantern" --video clip.mp4 -i lantern.png
+
 # Burn captions into a clip (every field is a flag; dots reach nested ones)
 sume run veed-subtitles --video clip.mp4 -d 12 --captions.style glass
 
@@ -199,7 +213,7 @@ sume run seedance-2-mini "a paper boat" -d 4 --logs -o "out/{model}-{job}.{ext}"
 
 | Flags | |
 |---|---|
-| **Inputs** | `-p, --prompt` · `-i, --image` (repeatable) · `--end-image` · `--video` · `--audio` · `--ref-image`, `--ref-video`, `--ref-audio` (repeatable) · `--mask`. Each takes a public https URL or a local file. |
+| **Inputs** | `-p, --prompt` · `--transcript` · `-i, --image` (repeatable) · `--end-image` · `--video` · `--audio` · `--file` (`.glb`) · `--voice` · `--language` · `--lyrics` · `--instrumental` · `--ref-image`, `--ref-video`, `--ref-audio` (repeatable) · `--mask`. Media flags take a public https URL or a local file. |
 | **Settings** | `-a, --aspect-ratio` · `-r, --resolution` · `-d, --duration` · `-q, --quality` · `-n, --num-images` · `--format` · `--size` · `--background` · `--[no-]generate-audio` · `--<field> <value>` for any other field in `sume schema <model>` (`--rendering_speed fast`, `--captions.style glass`, `--no-<field>` for false) · `--set key=value` does the same (JSON values, `a.b` nesting, `key[]=` to append) · `--input body.json` (or `-` for stdin) |
 | **Output** | `-o, --output <file, dir/ or template>` · `--logs` (stream the job's events) · `--no-download` (print URLs) · `--all-files` (also save intermediate files, like a video's poster frame) · `--timeout 20m` · `--open` |
 | **Submit** | `--max-usd <dollars>` · `--dry-run` (print the request and price) · `--no-wait` · `--webhook <url>` · `--idempotency-key <key>` |
@@ -228,11 +242,13 @@ sume upload https://example.com/shared/a.mp4   # copies a remote file in, for li
 
 ```sh
 sume models                         # every model, with its starting price
-sume models --kind video            # image, video, lipsync or captions
+sume models --video                 # shorthand: --image, --video, --audio, --tts, --music, --3d
+sume models --kind video            # or --kind image|video|lipsync|captions|3d|audio|tts|music
 sume models --company google
 sume models seedance                # filter by any word
 sume models veed-subtitles          # one model: inputs, limits, prices, notes
-sume models --brief                 # one line each: price per image or second, inputs, limits; cheapest first
+sume models --brief                 # one line each: price per unit, inputs, limits; cheapest first
+sume voices --family sonic          # list voices for TTS models (--model <id>, --language ko)
 ```
 
 `--brief --json` is the short list for an agent choosing a model: about 12 KB for the whole catalog instead of 85 KB.

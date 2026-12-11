@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import type { Router } from "../api/client.ts";
+import { ROUTER_ENDPOINTS, type Router } from "../api/client.ts";
 import type { CatalogModel } from "../api/types.ts";
 import { CliError, ExitCode, UsageError } from "./errors.ts";
 import { isHttpUrl } from "./media.ts";
@@ -9,10 +9,16 @@ import { fieldAt, typedValue } from "./schema.ts";
 /** What `run` and `estimate` read from the command line. */
 export interface InputFlags {
   prompt?: string | undefined;
+  transcript?: string | undefined;
   image?: string[] | undefined;
   "end-image"?: string | undefined;
   video?: string | undefined;
   audio?: string | undefined;
+  file?: string | undefined;
+  voice?: string | undefined;
+  language?: string | undefined;
+  lyrics?: string | undefined;
+  instrumental?: boolean | undefined;
   "ref-image"?: string[] | undefined;
   "ref-video"?: string[] | undefined;
   "ref-audio"?: string[] | undefined;
@@ -40,27 +46,120 @@ export const MEDIA_FIELDS = [
   "end_image_url",
   "last_frame_url",
   "video_url",
+  "video_urls",
   "audio_url",
+  "audio_urls",
+  "file_url",
+  "character_image_url",
   "reference_image_urls",
   "reference_video_urls",
   "reference_audio_urls",
+  "reference_audio_url",
   "mask_url",
   "mask_image_url",
 ] as const;
 
-export function routerFor(model: Pick<CatalogModel, "kind">): Router {
-  return model.kind === "image" ? "image" : "video";
+export const CUSTOM_MODEL_ENDPOINTS: Readonly<Record<string, { path: string; router: Router; sendModel: boolean }>> = {
+  "sume-remix-motion-transfer": {
+    path: "/v1/sume/remix/motion-transfer/v1.0",
+    router: "remix",
+    sendModel: false,
+  },
+  "sume-remix-object-swap": {
+    path: "/v1/sume/remix/object-swap/v1.0",
+    router: "remix",
+    sendModel: false,
+  },
+  "sume-remix-restyle": {
+    path: "/v1/sume/remix/restyle/v1.0",
+    router: "remix-restyle",
+    sendModel: false,
+  },
+  "sume-remix-lite-motion-transfer": {
+    path: "/v1/sume/remix-lite/motion-transfer/v1.0",
+    router: "remix",
+    sendModel: false,
+  },
+  "sume-remix-lite-object-swap": {
+    path: "/v1/sume/remix-lite/object-swap/v1.0",
+    router: "remix",
+    sendModel: false,
+  },
+  "sume-director-studio-1": {
+    path: "/v1/sume/director-studio/1.0",
+    router: "director",
+    sendModel: false,
+  },
+  "sume-director-cast-1": {
+    path: "/v1/sume/director-cast/1.0",
+    router: "image",
+    sendModel: false,
+  },
+  "sume-director-locations-1": {
+    path: "/v1/sume/director-locations/1.0",
+    router: "image",
+    sendModel: false,
+  },
+  "sume-director-cinema-1": {
+    path: "/v1/sume/director-cinema/1.0",
+    router: "image",
+    sendModel: false,
+  },
+};
+
+export function routerFor(model: Pick<CatalogModel, "kind"> & { id?: string }): Router {
+  if (model.id) {
+    const custom = CUSTOM_MODEL_ENDPOINTS[model.id];
+    if (custom) return custom.router;
+  }
+  switch (model.kind) {
+    case "image":
+      return "image";
+    case "3d":
+      return "3d";
+    case "tts":
+      return "tts";
+    case "music":
+      return "music";
+    default:
+      return "video";
+  }
 }
 
-const only = (router: Router, flag: string, model: CatalogModel) => {
-  const wanted = router === "image" ? "image" : "video";
-  return new UsageError(
+export function endpointFor(model: Pick<CatalogModel, "kind" | "capabilities"> & { id?: string }): string {
+  const routes = model.capabilities?.routes;
+  if (Array.isArray(routes)) {
+    const post = routes.find((r): r is string => typeof r === "string" && r.startsWith("POST /v1/"));
+    if (post) return post.slice(5).trim();
+  }
+  if (model.id) {
+    const custom = CUSTOM_MODEL_ENDPOINTS[model.id];
+    if (custom) return custom.path;
+  }
+  return ROUTER_ENDPOINTS[routerFor(model)];
+}
+
+export function sendsModelInBody(model: Pick<CatalogModel, "kind" | "capabilities"> & { id?: string }): boolean {
+  if (model.id && model.id in CUSTOM_MODEL_ENDPOINTS) {
+    return CUSTOM_MODEL_ENDPOINTS[model.id]?.sendModel ?? true;
+  }
+  const path = endpointFor(model);
+  return !path.startsWith("/v1/sume/remix") && !path.startsWith("/v1/sume/director");
+}
+
+const only = (wanted: string, flag: string, model: CatalogModel) =>
+  new UsageError(
     `--${flag} applies to ${wanted} models; ${model.id} is ${article(model.kind)} ${model.kind} model.`,
     `See what ${model.id} takes with \`sume models ${model.id}\`.`,
   );
-};
 
 const article = (word: string) => (/^[aeiou]/iu.test(word) ? "an" : "a");
+
+const isSceneAudioTts = (model: CatalogModel) =>
+  model.id === "seed-audio-1.5" || model.capabilities?.scene_audio === true;
+
+const isVoiceCloneTts = (model: CatalogModel) =>
+  model.id === "qwen3-tts-voice-clone" || model.capabilities?.voice_clone === true;
 
 /**
  * Build the router request body. Precedence, lowest first: `--input` JSON,
@@ -80,53 +179,203 @@ export async function buildBody(
   const set = (key: string, value: unknown) => {
     if (value !== undefined) body[key] = value;
   };
-  const imageOnly = (flag: keyof InputFlags, key: string, value: unknown) => {
+  const allow = (routers: readonly Router[], label: string, flag: keyof InputFlags, key: string, value: unknown) => {
     if (value === undefined) return;
-    if (router !== "image") throw only("image", flag, model);
-    body[key] = value;
-  };
-  const videoOnly = (flag: keyof InputFlags, key: string, value: unknown) => {
-    if (value === undefined) return;
-    if (router !== "video") throw only("video", flag, model);
+    if (!routers.includes(router)) throw only(label, flag, model);
     body[key] = value;
   };
 
-  set("prompt", flags.prompt);
-
-  const images = flags.image ?? [];
-  if (images.length > 0) {
-    if (router === "image") {
-      body.image_urls = images;
-    } else if (images.length > 1) {
-      throw new UsageError(
-        "Video models take one --image (the first frame).",
-        "Use --end-image for the last frame, or --ref-image for reference images.",
-      );
-    } else {
-      body.image_url = images[0];
-    }
-  }
-  videoOnly("end-image", "end_image_url", flags["end-image"]);
-  videoOnly("video", "video_url", flags.video);
-  videoOnly("audio", "audio_url", flags.audio);
-  videoOnly("ref-image", "reference_image_urls", nonEmpty(flags["ref-image"]));
-  videoOnly("ref-video", "reference_video_urls", nonEmpty(flags["ref-video"]));
-  videoOnly("ref-audio", "reference_audio_urls", nonEmpty(flags["ref-audio"]));
-  imageOnly("mask", "mask_url", flags.mask);
-
-  set("aspect_ratio", flags["aspect-ratio"]);
-  set("resolution", flags.resolution);
   if (flags.duration !== undefined && !Number.isInteger(flags.duration)) {
     throw new UsageError(`--duration takes whole seconds (got ${flags.duration}).`);
   }
-  videoOnly("duration", "duration", flags.duration);
-  imageOnly("quality", "quality", flags.quality);
-  imageOnly("num-images", "num_images", flags["num-images"]);
-  imageOnly("format", "output_format", flags.format);
-  imageOnly("size", "image_size", flags.size);
-  imageOnly("background", "background", flags.background);
-  videoOnly("generate-audio", "generate_audio", flags["generate-audio"]);
-  set("webhook_url", flags.webhook);
+
+  const images = flags.image ?? [];
+  const isRemix = router === "remix" || router === "remix-restyle";
+
+  if (router === "tts") {
+    const sceneAudio = isSceneAudioTts(model);
+    if (sceneAudio) {
+      if (flags.transcript !== undefined) throw only("speech TTS", "transcript", model);
+      set("prompt", flags.prompt);
+      set("duration_seconds", flags.duration);
+      if (images.length > 1) throw new UsageError(`${model.id} takes at most one --image.`);
+      if (images.length === 1) body.image_url = images[0];
+    } else {
+      if (flags.prompt !== undefined && flags.transcript !== undefined) {
+        throw new UsageError("Give the text once: as the second argument/--prompt or with --transcript, not both.");
+      }
+      set("transcript", flags.transcript ?? flags.prompt);
+      if (flags.duration !== undefined) throw only("video or scene-audio", "duration", model);
+      if (images.length > 0) throw only("image, video or 3D", "image", model);
+    }
+    if (flags.voice !== undefined) {
+      body.voice = { mode: "id", id: flags.voice };
+    }
+    if (flags.audio !== undefined) {
+      if (!isVoiceCloneTts(model)) throw only("lip-sync, music or voice-clone", "audio", model);
+      body.voice = { mode: "clone", reference_audio_url: flags.audio };
+    }
+    set("language", flags.language);
+    set("webhook_url", flags.webhook);
+    for (const [flag, val, label] of [
+      ["end-image", flags["end-image"], "video"],
+      ["video", flags.video, "video"],
+      ["file", flags.file, "3D"],
+      ["lyrics", flags.lyrics, "music"],
+      ["instrumental", flags.instrumental, "music"],
+      ["ref-image", nonEmpty(flags["ref-image"]), "video"],
+      ["ref-video", nonEmpty(flags["ref-video"]), "video"],
+      ["ref-audio", nonEmpty(flags["ref-audio"]), "video"],
+      ["mask", flags.mask, "image"],
+      ["aspect-ratio", flags["aspect-ratio"], "image or video"],
+      ["resolution", flags.resolution, "image or video"],
+      ["quality", flags.quality, "image"],
+      ["num-images", flags["num-images"], "image"],
+      ["format", flags.format, "image or music"],
+      ["size", flags.size, "image"],
+      ["background", flags.background, "image"],
+      ["generate-audio", flags["generate-audio"], "video"],
+    ] as const) {
+      if (val !== undefined) throw only(label, flag, model);
+    }
+  } else if (router === "music") {
+    set("prompt", flags.prompt);
+    set("lyrics", flags.lyrics);
+    set("instrumental", flags.instrumental);
+    set("duration_seconds", flags.duration);
+    set("language", flags.language);
+    set("reference_audio_url", flags.audio);
+    set("output_format", flags.format);
+    set("webhook_url", flags.webhook);
+    if (images.length > 1) throw new UsageError("Music models take at most one --image.");
+    if (images.length === 1) body.image_url = images[0];
+    for (const [flag, val, label] of [
+      ["transcript", flags.transcript, "TTS"],
+      ["voice", flags.voice, "TTS"],
+      ["end-image", flags["end-image"], "video"],
+      ["video", flags.video, "video"],
+      ["file", flags.file, "3D"],
+      ["ref-image", nonEmpty(flags["ref-image"]), "video"],
+      ["ref-video", nonEmpty(flags["ref-video"]), "video"],
+      ["ref-audio", nonEmpty(flags["ref-audio"]), "video"],
+      ["mask", flags.mask, "image"],
+      ["aspect-ratio", flags["aspect-ratio"], "image or video"],
+      ["resolution", flags.resolution, "image or video"],
+      ["quality", flags.quality, "image"],
+      ["num-images", flags["num-images"], "image"],
+      ["size", flags.size, "image"],
+      ["background", flags.background, "image"],
+      ["generate-audio", flags["generate-audio"], "video"],
+    ] as const) {
+      if (val !== undefined) throw only(label, flag, model);
+    }
+  } else if (router === "3d") {
+    set("prompt", flags.prompt);
+    if (images.length > 1) {
+      throw new UsageError(
+        "3D models take one --image for single-view generation.",
+        'For multi-view, pass --set \'views=[{"view":"front","url":"..."},{"view":"back","url":"..."}]\'.',
+      );
+    }
+    if (images.length === 1) body.image_url = images[0];
+    set("file_url", flags.file);
+    set("webhook_url", flags.webhook);
+    for (const [flag, val, label] of [
+      ["transcript", flags.transcript, "TTS"],
+      ["voice", flags.voice, "TTS"],
+      ["language", flags.language, "TTS or music"],
+      ["lyrics", flags.lyrics, "music"],
+      ["instrumental", flags.instrumental, "music"],
+      ["end-image", flags["end-image"], "video"],
+      ["video", flags.video, "video"],
+      ["audio", flags.audio, "video or audio"],
+      ["ref-image", nonEmpty(flags["ref-image"]), "video"],
+      ["ref-video", nonEmpty(flags["ref-video"]), "video"],
+      ["ref-audio", nonEmpty(flags["ref-audio"]), "video"],
+      ["mask", flags.mask, "image"],
+      ["aspect-ratio", flags["aspect-ratio"], "image or video"],
+      ["resolution", flags.resolution, "image or video"],
+      ["duration", flags.duration, "video"],
+      ["quality", flags.quality, "image"],
+      ["num-images", flags["num-images"], "image"],
+      ["format", flags.format, "image"],
+      ["size", flags.size, "image"],
+      ["background", flags.background, "image"],
+      ["generate-audio", flags["generate-audio"], "video"],
+    ] as const) {
+      if (val !== undefined) throw only(label, flag, model);
+    }
+  } else {
+    set("prompt", flags.prompt);
+
+    if (images.length > 0) {
+      if (router === "image" || isRemix || router === "director") {
+        body.image_urls = images;
+      } else if (images.length > 1) {
+        throw new UsageError(
+          "Video models take one --image (the first frame).",
+          "Use --end-image for the last frame, or --ref-image for reference images.",
+        );
+      } else {
+        body.image_url = images[0];
+      }
+    }
+    allow(["video"], "video", "end-image", "end_image_url", flags["end-image"]);
+    if (flags.video !== undefined) {
+      if (router === "director") body.video_urls = [flags.video];
+      else allow(["video", "remix", "remix-restyle"], "video", "video", "video_url", flags.video);
+    }
+    if (flags.audio !== undefined) {
+      if (router === "director") body.audio_urls = [flags.audio];
+      else allow(["video"], "video", "audio", "audio_url", flags.audio);
+    }
+    const refImages = nonEmpty(flags["ref-image"]);
+    if (refImages !== undefined) {
+      if (router === "director") {
+        body.image_urls = [...(Array.isArray(body.image_urls) ? (body.image_urls as string[]) : []), ...refImages];
+      } else {
+        allow(["video", "remix", "remix-restyle"], "video", "ref-image", "reference_image_urls", refImages);
+      }
+    }
+    const refVideos = nonEmpty(flags["ref-video"]);
+    if (refVideos !== undefined) {
+      if (router === "director") {
+        body.video_urls = [...(Array.isArray(body.video_urls) ? (body.video_urls as string[]) : []), ...refVideos];
+      } else {
+        allow(["video"], "video", "ref-video", "reference_video_urls", refVideos);
+      }
+    }
+    const refAudios = nonEmpty(flags["ref-audio"]);
+    if (refAudios !== undefined) {
+      if (router === "director") {
+        body.audio_urls = [...(Array.isArray(body.audio_urls) ? (body.audio_urls as string[]) : []), ...refAudios];
+      } else {
+        allow(["video"], "video", "ref-audio", "reference_audio_urls", refAudios);
+      }
+    }
+    allow(["image"], "image", "mask", "mask_url", flags.mask);
+    allow(["3d"], "3D", "file", "file_url", flags.file);
+    allow(["tts"], "TTS", "transcript", "transcript", flags.transcript);
+    allow(["tts"], "TTS", "voice", "voice", flags.voice);
+    allow(["tts", "music"], "TTS or music", "language", "language", flags.language);
+    allow(["music"], "music", "lyrics", "lyrics", flags.lyrics);
+    allow(["music"], "music", "instrumental", "instrumental", flags.instrumental);
+
+    if (flags["aspect-ratio"] !== undefined) {
+      allow(["image", "video", "director"], "image or video", "aspect-ratio", "aspect_ratio", flags["aspect-ratio"]);
+    }
+    set("resolution", flags.resolution);
+    allow(["video", "remix", "remix-restyle", "director"], "video", "duration", "duration", flags.duration);
+    allow(["image"], "image", "quality", "quality", flags.quality);
+    allow(["image"], "image", "num-images", "num_images", flags["num-images"]);
+    allow(["image"], "image", "format", "output_format", flags.format);
+    allow(["image"], "image", "size", "image_size", flags.size);
+    allow(["image"], "image", "background", "background", flags.background);
+    allow(["video", "director"], "video", "generate-audio", "generate_audio", flags["generate-audio"]);
+    if (flags.webhook !== undefined) {
+      allow(["image", "video"], "image or video", "webhook", "webhook_url", flags.webhook);
+    }
+  }
 
   for (const entry of flags.set ?? []) applySet(body, entry, router);
   delete body.model;
@@ -260,6 +509,22 @@ export function mediaValues(body: Record<string, unknown>): string[] {
     const value = body[field];
     for (const item of Array.isArray(value) ? value : [value]) if (typeof item === "string" && item) values.push(item);
   }
+  const voice = body.voice;
+  if (voice && typeof voice === "object" && !Array.isArray(voice)) {
+    const ref = (voice as Record<string, unknown>).reference_audio_url;
+    if (typeof ref === "string" && ref) values.push(ref);
+  }
+  for (const listField of ["views", "medias"] as const) {
+    const entries = body[listField];
+    if (Array.isArray(entries)) {
+      for (const entry of entries) {
+        if (entry && typeof entry === "object" && typeof (entry as Record<string, unknown>).url === "string") {
+          const url = (entry as Record<string, unknown>).url as string;
+          if (url) values.push(url);
+        }
+      }
+    }
+  }
   return values;
 }
 
@@ -274,5 +539,23 @@ export function replaceMedia(body: Record<string, unknown>, urls: ReadonlyMap<st
     const value = body[field];
     if (typeof value === "string") body[field] = urls.get(value) ?? value;
     else if (Array.isArray(value)) body[field] = value.map((v) => (typeof v === "string" ? (urls.get(v) ?? v) : v));
+  }
+  const voice = body.voice;
+  if (voice && typeof voice === "object" && !Array.isArray(voice)) {
+    const rec = voice as Record<string, unknown>;
+    if (typeof rec.reference_audio_url === "string") {
+      rec.reference_audio_url = urls.get(rec.reference_audio_url) ?? rec.reference_audio_url;
+    }
+  }
+  for (const listField of ["views", "medias"] as const) {
+    const entries = body[listField];
+    if (Array.isArray(entries)) {
+      for (const entry of entries) {
+        if (entry && typeof entry === "object" && typeof (entry as Record<string, unknown>).url === "string") {
+          const rec = entry as Record<string, unknown>;
+          rec.url = urls.get(rec.url as string) ?? rec.url;
+        }
+      }
+    }
   }
 }

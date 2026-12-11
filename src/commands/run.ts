@@ -4,7 +4,16 @@ import { ApiError } from "../api/errors.ts";
 import type { Estimate } from "../api/types.ts";
 import type { Context } from "../context.ts";
 import type { CommandSpec, Parsed } from "../lib/args.ts";
-import { buildBody, type InputFlags, localMediaPaths, mediaValues, replaceMedia, routerFor } from "../lib/body.ts";
+import {
+  buildBody,
+  endpointFor,
+  type InputFlags,
+  localMediaPaths,
+  mediaValues,
+  replaceMedia,
+  routerFor,
+  sendsModelInBody,
+} from "../lib/body.ts";
 import { checkTemplate, checkWritable } from "../lib/download.ts";
 import { CliError, ExitCode, UsageError } from "../lib/errors.ts";
 import { isHttpUrl } from "../lib/media.ts";
@@ -25,8 +34,9 @@ import {
 
 export const run: CommandSpec = {
   name: "run",
+  aliases: ["generate", "gen"],
   group: "Generate",
-  summary: "Generate an image or a video and save it to disk",
+  summary: "Generate an image, video, audio or 3D asset and save it to disk",
   description:
     "Submits a job to the model, waits for it, and saves the result in the current directory (or where -o says). " +
     "Media flags take a public https URL or a local file; local files are uploaded to Sume first. " +
@@ -78,7 +88,10 @@ export const run: CommandSpec = {
     'sume run gpt-image-2 "a ceramic cup on a wooden table, morning light" -q low',
     'sume run seedance-2-mini "a paper boat drifting down a rain gutter" -d 4 -r 480p -o boat.mp4',
     'sume run gpt-image-2 "the same scene at night" --image ./cup.png',
-    "sume run veed-lipsync --video ./talk.mp4 --audio ./line.wav -d 6",
+    'sume run sonic-3 "Hello from Sume." --voice <voice-id> -o hello.mp3',
+    'sume run lyria-3.5 "warm lo-fi Rhodes beat" -d 30 --instrumental -o beat.mp3',
+    'sume run tripo-3d-3.1 "a low-poly ceramic teapot" -o teapot.glb',
+    'sume run sume-remix-object-swap "swap mug for brass lantern" --video ./clip.mp4 -i ./lantern.png',
     "sume run veed-subtitles --video ./clip.mp4 -d 12 --captions.style glass",
     'sume run gpt-image-2 "a red kite" --max-usd 0.05 --json | jq -r ".artifacts[0].path"',
   ],
@@ -126,16 +139,22 @@ async function runCommand(parsed: Parsed, ctx: Context): Promise<number> {
     warnings.push(note);
     if (!json) ui.warn(note);
   };
-  for (const note of unknownFields(routerFor(model), body)) warn(note);
+  const router = routerFor(model);
+  const endpoint = endpointFor(model);
+  const sendModel = sendsModelInBody(model);
+  const requestBody = () => (sendModel ? { ...body, model: model.id } : { ...body });
+  for (const note of unknownFields(router, body)) warn(note);
 
-  const price = (input: Record<string, unknown>): Promise<{ estimate?: Estimate; error?: unknown }> =>
-    client.estimate(model.id, input, ctx.signal).then(
+  const price = (input: Record<string, unknown>): Promise<{ estimate?: Estimate; error?: unknown }> => {
+    if ((router === "tts" || router === "music") && !client.hasKey) return Promise.resolve({});
+    return client.estimate(model.id, input, ctx.signal, router).then(
       (estimate) => ({ estimate }),
       (error: unknown) => {
         ui.debug(`estimate failed: ${(error as Error).message}`);
         return { error };
       },
     );
+  };
   let estimating = price(withPlaceholders(body, localFiles));
   const needsFile = (error: unknown) => localFiles.length > 0 && needsUploadToPrice(error);
 
@@ -165,15 +184,16 @@ async function runCommand(parsed: Parsed, ctx: Context): Promise<number> {
     if (json) {
       ui.json({
         model: model.id,
-        router: routerFor(model),
+        router,
+        endpoint: `POST ${endpoint}`,
         body,
         uploads: localFiles,
         estimate: estimate ?? null,
         ...(notes.length ? { warnings: notes } : {}),
       });
     } else {
-      ui.out(`${ui.c.dim(`POST /v1/${routerFor(model)}-router/generate`)}`);
-      ui.out(JSON.stringify({ ...body, model: model.id }, null, 2));
+      ui.out(`${ui.c.dim(`POST ${endpoint}`)}`);
+      ui.out(JSON.stringify(requestBody(), null, 2));
       if (localFiles.length) ui.info(ui.c.dim(`Would upload: ${localFiles.join(", ")}`));
       ui.info(estimate ? `Price: ${priceLine(estimate)}` : "Price: unavailable");
       for (const note of notes.slice(warnings.length)) ui.warn(note);
@@ -223,7 +243,7 @@ async function runCommand(parsed: Parsed, ctx: Context): Promise<number> {
   ui.spin(`Submitting to ${model.id}`);
   let submitted: Awaited<ReturnType<typeof client.generate>>;
   try {
-    submitted = await client.generate(routerFor(model), { ...body, model: model.id }, idempotencyKey, ctx.signal);
+    submitted = await client.generate(endpoint, requestBody(), idempotencyKey, ctx.signal);
   } catch (error) {
     // The provider can refuse a job the moment it is submitted: the API then
     // answers with the job already failed. That is a failed job (exit 5), not

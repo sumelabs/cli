@@ -1,10 +1,11 @@
 import type { CatalogModel } from "../api/types.ts";
 import type { Context } from "../context.ts";
 import { type CommandSpec, closest, type Parsed } from "../lib/args.ts";
-import { ExitCode } from "../lib/errors.ts";
+import { ExitCode, UsageError } from "../lib/errors.ts";
 import { formatUsd, wrap } from "../lib/ui.ts";
 
-const KINDS = ["image", "video", "lipsync", "captions"] as const;
+const KINDS = ["image", "video", "lipsync", "captions", "3d", "tts", "music"] as const;
+const KIND_CHOICES = ["image", "video", "lipsync", "captions", "3d", "audio", "tts", "music"] as const;
 
 export const models: CommandSpec = {
   name: "models",
@@ -12,11 +13,17 @@ export const models: CommandSpec = {
   group: "Models and jobs",
   summary: "List the models and their prices, or show one",
   description:
-    "Lists every model the Sume API serves, with its starting price in dollars. " +
-    "Give an exact model id to see its inputs, price options and limits; give any other word to filter the list. No key needed.",
+    "Lists every model the Sume API serves (image, video, lip-sync, captions, 3D, TTS and music), with its starting " +
+    "price in dollars. Give an exact model id to see its inputs, price options and limits; give any other word to filter.",
   args: [{ name: "query", complete: "models", description: "A model id for its details, or text to filter by" }],
   flags: [
-    { name: "kind", short: "k", type: "string", choices: KINDS, description: "Only this kind of model" },
+    { name: "kind", short: "k", type: "string", choices: KIND_CHOICES, description: "Only this kind of model" },
+    { name: "image", type: "boolean", description: "Show image models only" },
+    { name: "video", type: "boolean", description: "Show video models only" },
+    { name: "audio", type: "boolean", description: "Show audio models only (TTS + music)" },
+    { name: "tts", type: "boolean", description: "Show text-to-speech models only" },
+    { name: "music", type: "boolean", description: "Show music models only" },
+    { name: "3d", type: "boolean", description: "Show 3D models and tools only" },
     {
       name: "company",
       short: "c",
@@ -34,7 +41,9 @@ export const models: CommandSpec = {
   ],
   examples: [
     "sume models",
-    "sume models --kind video",
+    "sume models --video",
+    "sume models --audio",
+    "sume models --3d",
     "sume models seedance",
     "sume models gpt-image-2",
     "sume models --brief --json    # what an agent needs to pick a model, in a few KB",
@@ -42,16 +51,38 @@ export const models: CommandSpec = {
   run: modelsCommand,
 };
 
+function resolveKindFilter(flags: Record<string, unknown>): string | undefined {
+  const shortKinds = [
+    flags.image === true ? "image" : undefined,
+    flags.video === true ? "video" : undefined,
+    flags.audio === true ? "audio" : undefined,
+    flags.tts === true ? "tts" : undefined,
+    flags.music === true ? "music" : undefined,
+    flags["3d"] === true ? "3d" : undefined,
+  ].filter((v): v is string => v !== undefined);
+  const explicit = flags.kind as string | undefined;
+  const all = explicit ? [explicit, ...shortKinds] : shortKinds;
+  if (all.length > 1) {
+    throw new UsageError(`Pick one kind filter (got ${all.join(", ")}).`);
+  }
+  return all[0];
+}
+
 async function modelsCommand(parsed: Parsed, ctx: Context): Promise<number> {
   const { ui } = ctx;
   const asked = parsed.args[0]?.trim();
-  const kind = parsed.flags.kind as string | undefined;
+  const kind = resolveKindFilter(parsed.flags);
   const company = (parsed.flags.company as string | undefined)?.toLowerCase();
+  const wantsAudio = kind === "audio" || kind === "tts" || kind === "music";
+  const isListWord = asked === "list";
 
   ui.spin("Loading models");
-  const all = await ctx.client().listModels(ctx.signal);
+  const client = ctx.client();
+  const all = await client.listModels(ctx.signal, {
+    includeVendoredAudio: wantsAudio || (Boolean(asked) && !isListWord),
+  });
   ui.stopSpinner();
-  const query = asked === "list" && !all.some((m) => m.id === "list") ? undefined : asked;
+  const query = isListWord && !all.some((m) => m.id === "list") ? undefined : asked;
 
   const exact = query ? all.find((m) => m.id === query || m.slug === query) : undefined;
   if (exact) {
@@ -60,10 +91,15 @@ async function modelsCommand(parsed: Parsed, ctx: Context): Promise<number> {
     return ExitCode.Ok;
   }
 
+  const matchesKind = (m: CatalogModel) => {
+    if (!kind) return true;
+    if (kind === "audio") return m.kind === "tts" || m.kind === "music";
+    return m.kind === kind;
+  };
   const needle = query?.toLowerCase();
   const list = all.filter(
     (m) =>
-      (!kind || m.kind === kind) &&
+      matchesKind(m) &&
       (!company || m.company.slug.toLowerCase() === company || m.company.name.toLowerCase() === company) &&
       (!needle ||
         [m.id, m.name, m.company.name, m.company.slug, m.kind, ...(m.modes ?? [])].some((v) =>
@@ -109,7 +145,15 @@ async function modelsCommand(parsed: Parsed, ctx: Context): Promise<number> {
   return ExitCode.Ok;
 }
 
-const UNIT: Record<string, string> = { second: "/s", image: "/image", request: "/request" };
+const UNIT: Record<string, string> = {
+  second: "/s",
+  image: "/image",
+  request: "/request",
+  model: "/model",
+  track: "/track",
+  minute: "/min",
+  "1k chars": "/1k chars",
+};
 
 /** What an agent needs to choose a model, without the whole catalog entry. */
 export interface BriefModel {
@@ -178,6 +222,7 @@ export function inputs(m: Pick<CatalogModel, "modes">): string {
 }
 
 function fromPrice(m: CatalogModel): string {
+  if (m.pricing.from_usd_micros === 0 && m.pricing.from_usd === "0.0000") return "sign in";
   return `${formatUsd(m.pricing.from_usd)}${UNIT[m.pricing.unit] ?? `/${m.pricing.unit}`}`;
 }
 
@@ -194,6 +239,12 @@ const CAPABILITY_LABELS: Record<string, string> = {
   audio: "audio",
   lipsync: "lip-sync",
   captions: "captions",
+  text_to_3d: "text to 3D",
+  image_to_3d: "image to 3D",
+  multiview_to_3d: "multiview to 3D",
+  model_tool: "3D mesh tool",
+  voice_clone: "voice clone",
+  scene_audio: "scene audio",
 };
 
 const RANGE_UNITS: Record<string, string> = { duration_seconds: " s" };
@@ -283,7 +334,30 @@ function example(m: CatalogModel): string {
         : `sume run ${m.id} --image ./face.png --audio ./speech.wav -d 6`;
     case "captions":
       return `sume run ${m.id} --video ./clip.mp4 -d 12 --set captions.style=simple`;
+    case "3d":
+      if (caps.model_tool) return `sume run ${m.id} --file ./mesh.glb`;
+      if (caps.text_to_3d === false) return `sume run ${m.id} --image ./object.png`;
+      return `sume run ${m.id} "a low-poly ceramic teapot"`;
+    case "tts":
+      if (caps.scene_audio || m.id === "seed-audio-1.5") {
+        return `sume run ${m.id} "rain on a tin roof with distant thunder" -d 8`;
+      }
+      if (caps.voice_clone || m.id === "qwen3-tts-voice-clone") {
+        return `sume run ${m.id} "Hello from my cloned voice." --audio ./sample.wav`;
+      }
+      return `sume run ${m.id} "Hello from Sume." --voice <voice-id>`;
+    case "music":
+      return `sume run ${m.id} "upbeat lo-fi beat with warm Rhodes piano" -d 30 --instrumental`;
     default: {
+      if (m.id === "sume-remix-restyle") {
+        return `sume run ${m.id} --video ./clip.mp4 --preset-id <preset>`;
+      }
+      if (m.id.startsWith("sume-remix-")) {
+        return `sume run ${m.id} "swap the mug for a brass lantern" --video ./clip.mp4 --image ./lantern.png`;
+      }
+      if (m.id === "sume-director-studio-1") {
+        return `sume run ${m.id} "slow dolly through a neon alley" -d 6 -r 720p`;
+      }
       const range = caps.duration_seconds as { min?: number } | undefined;
       const resolutions = caps.resolutions as string[] | undefined;
       const duration = range?.min ? ` -d ${Math.max(range.min, 4)}` : "";

@@ -27,7 +27,7 @@ export const INPUT_FLAGS: readonly FlagSpec[] = [
     multiple: true,
     placeholder: "<url|file>",
     section: "Inputs",
-    description: "Image to edit or follow (image models), or the first frame (video models)",
+    description: "Image to edit/follow (image, remix, director), first frame (video), or reference (3D/music)",
   },
   {
     name: "end-image",
@@ -41,14 +41,55 @@ export const INPUT_FLAGS: readonly FlagSpec[] = [
     type: "string",
     placeholder: "<url|file>",
     section: "Inputs",
-    description: "Source clip, for video-to-video, lip-sync and captions",
+    description: "Source clip, for video-to-video, remix, lip-sync and captions",
   },
   {
     name: "audio",
     type: "string",
     placeholder: "<url|file>",
     section: "Inputs",
-    description: "Speech, for lip-sync models",
+    description: "Speech (lip-sync), reference audio (voice-clone TTS / music), or soundtrack",
+  },
+  {
+    name: "file",
+    type: "string",
+    placeholder: "<url|file>",
+    section: "Inputs",
+    description: "Source 3D mesh (.glb), for 3D tools (topology, uv, parts, rig, convert, texture, animate)",
+  },
+  {
+    name: "transcript",
+    type: "string",
+    placeholder: "<text>",
+    section: "Inputs",
+    description: "Text to speak, for text-to-speech models (or pass it as the second argument)",
+  },
+  {
+    name: "voice",
+    type: "string",
+    placeholder: "<id>",
+    section: "Inputs",
+    description: "Voice id from `sume voices`, for text-to-speech models",
+  },
+  {
+    name: "language",
+    type: "string",
+    placeholder: "<code>",
+    section: "Inputs",
+    description: "Spoken or sung language code (e.g. en, ko, ja), for TTS and music models",
+  },
+  {
+    name: "lyrics",
+    type: "string",
+    placeholder: "<text>",
+    section: "Inputs",
+    description: "Song lyrics, for music models",
+  },
+  {
+    name: "instrumental",
+    type: "boolean",
+    section: "Inputs",
+    description: "Generate instrumental music without vocals (music models)",
   },
   {
     name: "ref-image",
@@ -242,7 +283,9 @@ export async function resolveModel(ctx: Context, id: string): Promise<CatalogMod
     return await client.getModel(id, ctx.signal);
   } catch (error) {
     if (!(error instanceof ApiError) || (error.status !== 404 && error.apiCode !== "model_not_found")) throw error;
-    const models = await client.listModels(ctx.signal).catch(() => [] as CatalogModel[]);
+    const models = await client
+      .listModels(ctx.signal, { includeVendoredAudio: true })
+      .catch(() => [] as CatalogModel[]);
     const guess = closest(
       id,
       models.map((m) => m.id),

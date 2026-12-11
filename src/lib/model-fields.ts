@@ -23,11 +23,60 @@ export function modelFields(
   fields: Readonly<Record<string, FieldSchema>>,
 ): Record<string, FieldSchema> {
   if (!capabilities) return { ...fields };
+  if (router === "3d") return threeDFields(capabilities, fields);
+  if (router === "tts") return ttsFields(modelId, capabilities, fields);
+  if (router === "music" || router === "remix" || router === "remix-restyle" || router === "director") {
+    return { ...fields };
+  }
   const keep = router === "video" ? videoKeep(modelId, capabilities) : imageKeep(capabilities);
   const out: Record<string, FieldSchema> = {};
   for (const [name, field] of Object.entries(fields)) {
     const narrowed = keep(name, field);
     if (narrowed) out[name] = narrowed;
+  }
+  return out;
+}
+
+function threeDFields(c: Caps, fields: Readonly<Record<string, FieldSchema>>): Record<string, FieldSchema> {
+  const out: Record<string, FieldSchema> = {};
+  for (const [name, field] of Object.entries(fields)) {
+    if (name === "prompt" && c.text_to_3d === false) continue;
+    if (name === "image_url" && c.image_to_3d === false && c.model_tool !== true) continue;
+    if (name === "views" && c.multiview_to_3d === false) continue;
+    if (name === "file_url" && c.model_tool !== true) continue;
+    if (name === "animations" && c.model_tool !== true) continue;
+    out[name] = field;
+  }
+  const params = Array.isArray(c.parameters) ? (c.parameters as Record<string, unknown>[]) : [];
+  for (const param of params) {
+    const name = typeof param.name === "string" ? param.name : undefined;
+    if (!name || name in out) continue;
+    out[name] = {
+      type: param.type === "bool" ? "boolean" : typeof param.type === "string" ? param.type : "string",
+      ...(Array.isArray(param.options) ? { enum: param.options as (string | number | boolean)[] } : {}),
+      ...(typeof param.min === "number" ? { minimum: param.min } : {}),
+      ...(typeof param.max === "number" ? { maximum: param.max } : {}),
+      ...(param.default !== undefined ? { default: param.default } : {}),
+      ...(typeof param.description === "string" ? { description: param.description } : {}),
+    };
+  }
+  return out;
+}
+
+function ttsFields(
+  modelId: string,
+  c: Caps,
+  fields: Readonly<Record<string, FieldSchema>>,
+): Record<string, FieldSchema> {
+  const sceneAudio = modelId === "seed-audio-1.5" || c.scene_audio === true;
+  const voiceClone = modelId === "qwen3-tts-voice-clone" || c.voice_clone === true;
+  const out: Record<string, FieldSchema> = {};
+  for (const [name, field] of Object.entries(fields)) {
+    if (sceneAudio && ["transcript", "transcript_source", "voice", "consent", "voice_settings"].includes(name))
+      continue;
+    if (!sceneAudio && ["prompt", "duration_seconds", "image_url"].includes(name)) continue;
+    if (!voiceClone && name === "consent") continue;
+    out[name] = field;
   }
   return out;
 }

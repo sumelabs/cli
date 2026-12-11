@@ -1,3 +1,4 @@
+import { ROUTER_SCHEMAS } from "../generated/router-schemas.ts";
 import { CliError, ExitCode } from "../lib/errors.ts";
 import { ApiError } from "./errors.ts";
 import type {
@@ -13,16 +14,142 @@ import type {
   JobEvents,
   JobList,
   JobState,
+  MusicRouterModel,
   ResultResponse,
   StatusResponse,
   SubmitResponse,
+  TtsRouterModel,
   UploadTarget,
   UsageRow,
+  VoiceList,
   Workspace,
   WorkspaceList,
 } from "./types.ts";
 
-export type Router = "image" | "video";
+export type Router = "image" | "video" | "3d" | "tts" | "music" | "remix" | "remix-restyle" | "director";
+
+export const ROUTER_ENDPOINTS: Readonly<Record<Router, string>> = {
+  image: "/v1/image-router/generate",
+  video: "/v1/video-router/generate",
+  "3d": "/v1/3d",
+  tts: "/v1/tts-router/generate",
+  music: "/v1/music-router/generate",
+  remix: "/v1/sume/remix/motion-transfer/v1.0",
+  "remix-restyle": "/v1/sume/remix/restyle/v1.0",
+  director: "/v1/sume/director-studio/1.0",
+};
+
+const USD_PER_CREDIT = 0.016;
+
+function companyForAudioModel(id: string): { slug: string; name: string } {
+  if (id.startsWith("sonic-")) return { slug: "cartesia", name: "Sonic" };
+  if (id.startsWith("eleven")) return { slug: "elevenlabs", name: "ElevenLabs" };
+  if (id.startsWith("minimax-")) return { slug: "minimax", name: "MiniMax" };
+  if (id.startsWith("gemini-") || id.startsWith("lyria-")) return { slug: "google", name: "Google" };
+  if (id.startsWith("qwen")) return { slug: "alibaba", name: "Qwen" };
+  if (id.startsWith("seed-")) return { slug: "bytedance", name: "ByteDance" };
+  if (id.startsWith("inworld-")) return { slug: "inworld", name: "Inworld" };
+  if (id.startsWith("stable-audio")) return { slug: "stability", name: "Stability AI" };
+  if (id.startsWith("ace-step")) return { slug: "ace-step", name: "ACE-Step" };
+  return { slug: "sume", name: "Sume" };
+}
+
+function mapTtsModel(m: TtsRouterModel): CatalogModel {
+  const perSecond = m.pricing.basis === "per_second";
+  const credits = perSecond ? (m.pricing.credits_per_second ?? 0) : (m.pricing.credits_per_1000_characters ?? 0);
+  const usd = credits * USD_PER_CREDIT;
+  const caps: Record<string, unknown> = {
+    ...(m.capabilities ?? {}),
+    ...(m.voice_family ? { voice_family: m.voice_family } : {}),
+  };
+  const modes = caps.scene_audio
+    ? ["text-to-audio"]
+    : caps.voice_clone
+      ? ["voice-clone", "text-to-speech"]
+      : ["text-to-speech"];
+  return {
+    id: m.id,
+    slug: m.id,
+    name: m.name,
+    kind: "tts",
+    modes,
+    company: companyForAudioModel(m.id),
+    pricing: {
+      currency: "USD",
+      unit: perSecond ? "second" : "1k chars",
+      from_usd: usd.toFixed(4),
+      from_usd_micros: Math.round(usd * 1e6),
+      qualifier: "from",
+    },
+    capabilities: caps,
+    constraints: m.constraints ?? [],
+  };
+}
+
+function mapMusicModel(m: MusicRouterModel): CatalogModel {
+  const usdStr = m.pricing.usd_per_audio ?? m.pricing.usd_per_minute ?? "0.0000";
+  const usdNum = Number(usdStr);
+  const unit = m.pricing.basis === "per_minute" && !m.pricing.usd_per_audio ? "minute" : "track";
+  return {
+    id: m.id,
+    slug: m.id,
+    name: m.name,
+    kind: "music",
+    modes: ["text-to-music"],
+    company: companyForAudioModel(m.id),
+    pricing: {
+      currency: "USD",
+      unit,
+      from_usd: usdStr,
+      from_usd_micros: Number.isFinite(usdNum) ? Math.round(usdNum * 1e6) : 0,
+      qualifier: "from",
+    },
+    capabilities: m.capabilities ?? {},
+    constraints: m.constraints ?? [],
+  };
+}
+
+/** Fallback audio catalog built from the vendored OpenAPI enums, for offline or unauthenticated discovery. */
+export function vendoredAudioModels(): CatalogModel[] {
+  const ttsIds: readonly string[] = ROUTER_SCHEMAS.tts.fields.model.enum ?? [];
+  const musicIds: readonly string[] = ROUTER_SCHEMAS.music.fields.model.enum ?? [];
+  const tts: CatalogModel[] = ttsIds.map((id) => ({
+    id,
+    slug: id,
+    name: id,
+    kind: "tts",
+    modes:
+      id === "seed-audio-1.5"
+        ? ["text-to-audio"]
+        : id === "qwen3-tts-voice-clone"
+          ? ["voice-clone", "text-to-speech"]
+          : ["text-to-speech"],
+    company: companyForAudioModel(id),
+    pricing: {
+      currency: "USD",
+      unit: id === "seed-audio-1.5" ? "second" : "1k chars",
+      from_usd: "0.0000",
+      from_usd_micros: 0,
+    },
+    capabilities: {
+      ...(id === "qwen3-tts-voice-clone" ? { voice_clone: true } : {}),
+      ...(id === "seed-audio-1.5" ? { scene_audio: true } : {}),
+    },
+    constraints: ["Sign in (`sume login`) or set SUME_API_KEY to load live pricing and capabilities."],
+  }));
+  const music: CatalogModel[] = musicIds.map((id) => ({
+    id,
+    slug: id,
+    name: id,
+    kind: "music",
+    modes: ["text-to-music"],
+    company: companyForAudioModel(id),
+    pricing: { currency: "USD", unit: "track", from_usd: "0.0000", from_usd_micros: 0 },
+    capabilities: {},
+    constraints: ["Sign in (`sume login`) or set SUME_API_KEY to load live pricing and capabilities."],
+  }));
+  return [...tts, ...music];
+}
 
 export interface RequestInfo {
   method: string;
@@ -131,22 +258,108 @@ export class SumeClient {
     this.#onResponse = options.onResponse;
   }
 
-  // Models and prices (public, no key needed).
+  // Models and prices (public catalog + authenticated audio routers).
 
-  async listModels(signal?: AbortSignal): Promise<CatalogModel[]> {
-    const res = await this.request<Catalog>("GET", "/v1/open/catalog", { auth: "optional", signal });
-    return res.data.models;
+  async listModels(signal?: AbortSignal, options: { includeVendoredAudio?: boolean } = {}): Promise<CatalogModel[]> {
+    const [catalogRes, ttsModels, musicModels] = await Promise.all([
+      this.request<Catalog>("GET", "/v1/open/catalog", { auth: "optional", signal }),
+      this.hasKey ? this.listTtsModels(signal).catch(() => []) : Promise.resolve([]),
+      this.hasKey ? this.listMusicModels(signal).catch(() => []) : Promise.resolve([]),
+    ]);
+    const combined = [...catalogRes.data.models];
+    const seen = new Set(combined.map((m) => m.id));
+    for (const model of [...ttsModels, ...musicModels]) {
+      if (!seen.has(model.id)) {
+        seen.add(model.id);
+        combined.push(model);
+      }
+    }
+    if (options.includeVendoredAudio && ttsModels.length === 0 && musicModels.length === 0) {
+      for (const model of vendoredAudioModels()) {
+        if (!seen.has(model.id)) {
+          seen.add(model.id);
+          combined.push(model);
+        }
+      }
+    }
+    return combined;
   }
 
-  async getModel(id: string, signal?: AbortSignal): Promise<CatalogModel> {
-    const res = await this.request<CatalogModel>("GET", `/v1/open/catalog/${encodeURIComponent(id)}`, {
-      auth: "optional",
-      signal,
-    });
+  async listTtsModels(signal?: AbortSignal): Promise<CatalogModel[]> {
+    const res = await this.request<{ models: TtsRouterModel[] }>("GET", "/v1/tts-router/models", { signal });
+    return res.data.models.map(mapTtsModel);
+  }
+
+  async listMusicModels(signal?: AbortSignal): Promise<CatalogModel[]> {
+    const res = await this.request<{ models: MusicRouterModel[] }>("GET", "/v1/music-router/models", { signal });
+    return res.data.models.map(mapMusicModel);
+  }
+
+  async listVoices(family: string, signal?: AbortSignal): Promise<VoiceList> {
+    const res = await this.request<VoiceList>("GET", "/v1/tts-router/voices", { query: { family }, signal });
     return res.data;
   }
 
-  async estimate(model: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<Estimate> {
+  async getModel(id: string, signal?: AbortSignal): Promise<CatalogModel> {
+    try {
+      const res = await this.request<CatalogModel>("GET", `/v1/open/catalog/${encodeURIComponent(id)}`, {
+        auth: "optional",
+        signal,
+      });
+      return res.data;
+    } catch (error) {
+      if (!(error instanceof ApiError) || (error.status !== 404 && error.apiCode !== "model_not_found")) throw error;
+      const fallback = vendoredAudioModels().find((m) => m.id === id);
+      if (this.hasKey) {
+        if (!fallback || fallback.kind === "tts") {
+          const tts = await this.request<{ model: TtsRouterModel }>(
+            "GET",
+            `/v1/tts-router/models/${encodeURIComponent(id)}`,
+            { signal },
+          ).catch(() => undefined);
+          if (tts?.data.model) return mapTtsModel(tts.data.model);
+        }
+        if (!fallback || fallback.kind === "music") {
+          const music = await this.request<{ model: MusicRouterModel }>(
+            "GET",
+            `/v1/music-router/models/${encodeURIComponent(id)}`,
+            { signal },
+          ).catch(() => undefined);
+          if (music?.data.model) return mapMusicModel(music.data.model);
+        }
+      }
+      if (fallback) return fallback;
+      throw error;
+    }
+  }
+
+  async estimate(
+    model: string,
+    input: Record<string, unknown>,
+    signal?: AbortSignal,
+    router?: Router,
+  ): Promise<Estimate> {
+    if (router === "tts" || router === "music") {
+      const res = await this.request<{
+        dry_run: boolean;
+        model: string;
+        routed_model?: string;
+        usage: { usd: string; usd_micros: number };
+      }>("POST", ROUTER_ENDPOINTS[router], {
+        query: { dry_run: "true" },
+        body: { ...input, model },
+        retry: true,
+        signal,
+      });
+      return {
+        model: res.data.model ?? model,
+        currency: "USD",
+        usd: res.data.usage.usd,
+        usd_micros: res.data.usage.usd_micros,
+        ...(res.data.routed_model ? { route: res.data.routed_model } : {}),
+        billing: { unit: "usd_micros", quantity: 1 },
+      };
+    }
     const res = await this.request<Estimate>("POST", "/v1/open/estimate", {
       auth: "optional",
       body: { model, input },
@@ -159,12 +372,13 @@ export class SumeClient {
   // Generation.
 
   async generate(
-    router: Router,
+    target: Router | string,
     body: Record<string, unknown>,
     idempotencyKey: string,
     signal?: AbortSignal,
   ): Promise<ApiResponse<SubmitResponse>> {
-    return this.request<SubmitResponse>("POST", `/v1/${router}-router/generate`, {
+    const path = target.startsWith("/") ? target : ROUTER_ENDPOINTS[target as Router];
+    return this.request<SubmitResponse>("POST", path, {
       body,
       idempotencyKey,
       signal,

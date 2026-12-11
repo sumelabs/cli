@@ -39,12 +39,13 @@ async function estimateCommand(parsed: Parsed, ctx: Context): Promise<number> {
   }
   ui.spin(`Pricing ${modelId}`);
   const model = await resolveModel(ctx, modelId);
+  const router = routerFor(model);
   const body = await buildBody(model, { ...flags, prompt: positionalPrompt ?? flags.prompt }, undefined, ctx.cwd);
   const local = localMediaPaths(body);
   const priced = withPlaceholders(body, local);
   let result: Estimate;
   try {
-    result = await ctx.client().estimate(model.id, priced, ctx.signal);
+    result = await ctx.client().estimate(model.id, priced, ctx.signal, router);
   } catch (error) {
     if (local.length > 0 && error instanceof ApiError && needsUploadToPrice(error)) {
       throw priceNeedsUpload(error, model.id, body, local);
@@ -53,7 +54,7 @@ async function estimateCommand(parsed: Parsed, ctx: Context): Promise<number> {
   }
   ui.stopSpinner();
 
-  const notes = [...unknownFields(routerFor(model), priced), ...pricingNotes(priced, result)];
+  const notes = [...unknownFields(router, priced), ...pricingNotes(priced, result)];
   if (ctx.json) {
     ui.json(notes.length ? { ...result, warnings: notes } : result);
     return ExitCode.Ok;
